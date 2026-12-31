@@ -9,13 +9,13 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Random;
 
-/** Столица 121x121: стены, замок, площадь, рынок, лавки, кузница, десятки домов. Поселение 65x65. */
+/** Столица 169x169: стены, замок, площадь, рынок, лавки, кузница, десятки домов. Поселение 65x65. */
 class Cities {
     static BlockPos plaza(State.City c) { return new BlockPos(c.x, c.y + 1, c.z); }
 
     static BlockPos jail(State.City c) { return new BlockPos(c.x + c.jailX, c.y + 1, c.z - c.jailZ); }
 
-    static int radius(boolean capital) { return capital ? 60 : 32; }
+    static int radius(boolean capital) { return capital ? 84 : 32; }
 
     static int jailDistance(boolean capital) { return capital ? 34 : 18; }
 
@@ -105,7 +105,7 @@ class Cities {
             // рынок
             for (int x = 9; x <= 23; x += 7) for (int z = 19; z <= 25; z += 6) stall(level, o.offset(x, 0, z), t, (x + z) / 6);
         } else {
-            house(level, o.offset(-9, 0, -20), 4, 1, t, 7);
+            Decor.manor(level, o.offset(-14, 0, -22), 1, 2);
             shop(level, o.offset(-9, 0, 9), 1, t, "smithy");
             shop(level, o.offset(9, 0, 9), -1, t, "alchemy");
             stall(level, o.offset(9, 0, -9), t, 1);
@@ -122,9 +122,37 @@ class Cities {
             if (Math.abs(x - jailX(capital)) < 7 && Math.abs(z + jailDistance(capital)) < 7) continue;
             n++;
             if (n % 9 == 4) garden(level, o.offset(x, 0, z), t);
-            else house(level, o.offset(x, 0, z), 3, x > 0 ? -1 : 1, t, n);
+            else home(level, o.offset(x, 0, z), x > 0 ? -1 : 1, id, t, n);
         }
         jailCell(level, o.offset(jailX(capital), 0, -jailDistance(capital)), 3, t);
+        if (capital) districts(level, o, id, t);
+    }
+
+    /** Люди живут в белых домах с разноцветными крышами, остальные народы - из своих материалов. */
+    private static void home(ServerLevel level, BlockPos o, int door, String id, Theme t, int variant) {
+        boolean human = id.equals("human");
+        Block wall = human ? (variant % 4 == 0 ? Blocks.STRIPPED_BIRCH_WOOD : Blocks.CALCITE) : t.wall;
+        Block beam = human ? Blocks.STRIPPED_SPRUCE_LOG : t.pillar;
+        Decor.house(level, o, door, wall, beam, Decor.ROOFS[variant % Decor.ROOFS.length]);
+    }
+
+    /** Внешнее кольцо столицы: собор, библиотека, казармы, конюшни, усадьбы, поля, мельницы. */
+    private static void districts(ServerLevel level, BlockPos o, String id, Theme t) {
+        Decor.cathedral(level, o.offset(-70, 0, -28), 1);
+        Decor.library(level, o.offset(70, 0, -28), -1);
+        Decor.barracks(level, o.offset(-70, 0, 28), 1);
+        Decor.stables(level, o.offset(70, 0, 28), -1);
+        Decor.manor(level, o.offset(-40, 0, -70), 1, 0);
+        Decor.manor(level, o.offset(40, 0, -70), -1, 1);
+        Decor.manor(level, o.offset(-18, 0, 70), 1, 3);
+        Decor.manor(level, o.offset(18, 0, 70), -1, 5);
+        garden(level, o.offset(-16, 0, -70), t);
+        garden(level, o.offset(16, 0, -70), t);
+        Decor.farm(level, o.offset(-46, 0, 70));
+        Decor.farm(level, o.offset(46, 0, 70));
+        for (int sx : new int[]{-70, 70}) for (int sz : new int[]{-68, 68}) Decor.windmill(level, o.offset(sx, 0, sz));
+        int n = 0;
+        for (int z : new int[]{-50, -11, 11, 50}) for (int x : new int[]{-70, 70}) home(level, o.offset(x, 0, z), x > 0 ? -1 : 1, id, t, ++n);
     }
 
     private static void lampPost(ServerLevel level, BlockPos p, Theme t) {
@@ -167,44 +195,6 @@ class Cities {
         }
     }
 
-    /** Дом (size=полуширина): дверь смотрит на сторону door (-1 запад, +1 восток). */
-    private static void house(ServerLevel level, BlockPos o, int size, int door, Theme t, int variant) {
-        int floors = variant % 3 == 0 ? 2 : 1;
-        int height = floors * 4;
-        for (int x = -size; x <= size; x++) for (int z = -size; z <= size; z++) {
-            boolean corner = Math.abs(x) == size && Math.abs(z) == size;
-            boolean edge = Math.abs(x) == size || Math.abs(z) == size;
-            set(level, o.offset(x, 0, z), Blocks.SPRUCE_PLANKS);
-            if (floors == 2 && !edge && !(x == -door * (size - 1) && z == size - 1)) set(level, o.offset(x, 4, z), Blocks.SPRUCE_PLANKS);
-            if (!edge) continue;
-            for (int y = 1; y <= height; y++) {
-                boolean beam = y % 4 == 0;
-                boolean window = y % 4 == 2 && (x == 0 || z == 0 || (variant % 2 == 0 && (Math.abs(x) == 1 || Math.abs(z) == 1)));
-                Block b = corner || beam ? t.pillar : window ? Blocks.GLASS : t.wall;
-                if (x == door * size && z == 0 && y <= 2) b = Blocks.AIR;
-                set(level, o.offset(x, y, z), b);
-            }
-        }
-        for (int i = 0; i <= size + 1; i++) {   // двускатная крыша
-            int s = size + 1 - i;
-            for (int z = -size - 1; z <= size + 1; z++) {
-                set(level, o.offset(-s, height + 1 + i, z), t.roof);
-                set(level, o.offset(s, height + 1 + i, z), t.roof);
-            }
-            for (int x = -s + 1; x < s; x++) {
-                set(level, o.offset(x, height + 1 + i, -size), t.wall);
-                set(level, o.offset(x, height + 1 + i, size), t.wall);
-            }
-        }
-        set(level, o.offset(-door * (size - 1), 1, -size + 1), Blocks.CRAFTING_TABLE);
-        set(level, o.offset(-door * (size - 1), 1, 0), Blocks.BARREL);
-        set(level, o.offset(0, 1, -size + 1), Blocks.BOOKSHELF);
-        set(level, o.offset(-door * (size - 1), 2, -size + 1), Blocks.LANTERN);
-        set(level, o.offset(door * (size + 1), 3, 2), Blocks.LANTERN);
-        set(level, o.offset(door * (size + 1), 4, 2), t.pillar);
-        set(level, o.offset(0, 0, 0), Blocks.RED_WOOL);
-    }
-
     /** Открытая лавка с вывеской и обстановкой по ремеслу. */
     private static void shop(ServerLevel level, BlockPos o, int front, Theme t, String kind) {
         Block sign = switch (kind) {
@@ -224,7 +214,13 @@ class Cities {
             if (Math.abs(x) <= 3 && Math.abs(z) <= 3) set(level, o.offset(x, 7, z), t.roof);
         }
         for (int z : new int[]{-5, 5}) for (int y = 1; y <= 5; y++) set(level, o.offset(front * 5, y, z), t.pillar);
-        for (int z = -3; z <= 3; z++) set(level, o.offset(front * 5, 5, z), sign);
+        // фасад с окнами и двойной дверью
+        for (int z = -4; z <= 4; z++) for (int y = 1; y <= 5; y++) {
+            set(level, o.offset(front * 5, y, z), y == 5 ? sign : y >= 2 && y <= 3 && Math.abs(z) >= 2 ? Blocks.GLASS : t.wall);
+        }
+        net.minecraft.core.Direction in = front > 0 ? net.minecraft.core.Direction.WEST : net.minecraft.core.Direction.EAST;
+        Decor.door(level, o.offset(front * 5, 1, -1), Blocks.DARK_OAK_DOOR, in, front > 0);
+        Decor.door(level, o.offset(front * 5, 1, 0), Blocks.DARK_OAK_DOOR, in, front < 0);
         for (int z = -3; z <= 3; z++) if (z != 0) set(level, o.offset(front * 2, 1, z), Blocks.DARK_OAK_PLANKS);
         set(level, o.offset(0, 5, -3), Blocks.GLOWSTONE);
         set(level, o.offset(0, 5, 3), Blocks.GLOWSTONE);
@@ -293,6 +289,7 @@ class Cities {
         set(level, c.offset(1, 2, -12), Blocks.GOLD_BLOCK);
         Build.box(level, c, -5, 3, -12, -5, 9, -12, Blocks.RED_WOOL);
         Build.box(level, c, 5, 3, -12, 5, 9, -12, Blocks.RED_WOOL);
+        Decor.throneHall(level, c);
     }
 
     private static void jailCell(ServerLevel level, BlockPos j, int s, Theme t) {
@@ -397,7 +394,7 @@ class Cities {
             spawn(level, at, id, race, look, name, persona, 14);
         }
         int[][] posts = capital
-                ? new int[][]{{-3, 56}, {3, 56}, {-3, -56}, {3, -56}, {56, -3}, {56, 3}, {-56, -3}, {-56, 3},
+                ? new int[][]{{-3, 80}, {3, 80}, {-3, -80}, {3, -80}, {80, -3}, {80, 3}, {-80, -3}, {-80, 3},
                         {-4, -25}, {4, -25}, {-9, -44}, {9, -44}, {-31, -34}, {12, 12}}
                 : new int[][]{{-3, 28}, {3, 28}, {28, 3}, {-28, -3}};
         for (int i = 0; i < posts.length; i++) {

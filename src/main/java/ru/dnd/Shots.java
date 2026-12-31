@@ -119,19 +119,26 @@ public class Shots {
                 "gamerule doMobSpawning false", "time set 4000", "weather clear", "gamerule sendCommandFeedback false"}) {
             command(5, 0, 0, rule);
         }
-        // 1-3: столица людей
-        camera(20, 0, -20, 150, 180, 30);
+        // столица людей: origin = (0, -61, 89)
+        camera(20, 0, -5, 205, 180, 34);
         command(100, 0, 0, "dnd city human");
         command(100, 0, 0, "kill @e[type=minecraft:slime]");
-        shot(mc, 500, "1_city");
-        camera(5, 3.5, -55, 98, 176, 4);
+        shot(mc, 600, "1_city");
+        camera(5, 3.5, -55, 122, 176, 4);
         shot(mc, 200, "2_street");
-        camera(5, -9.5, -59, 76, 90, 10);
-        shot(mc, 200, "3_smith");
-        // 4: академия
-        camera(5, 250, -22, 110, 180, 34);
-        command(100, 250, 0, "dnd academy");
-        shot(mc, 400, "4_academy");
+        camera(5, 0.5, -57, 61, 180, 8);      // тронный зал
+        shot(mc, 200, "3_throne");
+        camera(5, -64.5, -59, 61, 90, 4);     // собор
+        shot(mc, 200, "4_cathedral");
+        camera(5, 64.5, -59, 61, -90, 4);     // библиотека
+        shot(mc, 200, "5_library");
+        // дом в разрезе и внутри
+        camera(5, 302, -59.6, 0, 90, 18);
+        steps.add(new Step(80, () -> server(s -> Decor.house(s.overworld(), new BlockPos(300, -61, 0), -1,
+                Blocks.CALCITE, Blocks.STRIPPED_SPRUCE_LOG, Decor.ROOFS[1]))));
+        shot(mc, 200, "6_house_inside");
+        camera(5, 286, -55, 12, -130, 12);
+        shot(mc, 200, "7_house");
         // 5: боссы
         camera(5, -150, -52, -6, 0, 10);
         steps.add(new Step(100, () -> server(s -> {
@@ -144,39 +151,6 @@ public class Shots {
             for (int i = 0; i < back.length; i++) beast(level, back[i], -150 + 24 - i * 12, -55, 40, 180);
         })));
         shot(mc, 200, "5_bosses");
-        // 6: круг призыва
-        camera(5, -150, -57, 141, 0, 14);
-        steps.add(new Step(80, () -> server(s -> {
-            ServerLevel level = s.overworld();
-            BlockPos c = new BlockPos(-150, -61, 150);
-            Build.box(level, c, -12, 0, -10, 12, 0, 12, Blocks.POLISHED_BLACKSTONE);
-            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) Build.set(level, c.offset(x, 1, z), Familiars.circle);
-            Beast shade = Familiars.BEAST.create(level);
-            shade.moveTo(-149.5, -59, 156, 180, 0);
-            shade.setup(BeastKind.DRAGON, 1, 0.8f);
-            shade.setShadow();
-            shade.setCustomName(net.minecraft.network.chat.Component.literal("Тень дракона"));
-            level.addFreshEntity(shade);
-            freeze(shade, 180);
-            npc(level, -147.0, -60, 149, 160, "demon", 2, "Демонесса Лилит");
-            npc(level, -152.0, -60, 149, 200, "demon", 5, "Демон Азраэль");
-            beast(level, BeastKind.SPIRIT_FIRE, -144.5, -60, 147.5, 160);
-            beast(level, BeastKind.SPIRIT_WATER, -154.5, -60, 147.5, 200);
-            beast(level, BeastKind.SPIRIT_WIND, -143.5, -60, 151, 140);
-            beast(level, BeastKind.SPIRIT_EARTH, -155.5, -60, 151, 220);
-        })));
-        shot(mc, 200, "6_summon");
-        // 7: народы крупным планом
-        camera(5, -150, -59.6, 195, 0, 6);
-        steps.add(new Step(80, () -> server(s -> {
-            ServerLevel level = s.overworld();
-            String[] races = {"elf", "orc", "human", "darkelf", "kitsune", "dwarf", "angel", "goblin"};
-            int[] looks = {0, 3, 1, 2, 0, 4, 1, 5};
-            for (int i = 0; i < races.length; i++) {
-                npc(level, -150 + 5.6 - i * 1.6, -60, 201, 180, races[i], looks[i], DndMod.instance.config.races.get(races[i]).title);
-            }
-        })));
-        shot(mc, 200, "7_races");
         steps.add(new Step(60, () -> {
             System.out.println("[dndmod-shots] ГОТОВО");
             mc.stop();
