@@ -30,7 +30,7 @@ import java.util.function.Consumer;
 /** Только для проверки на сборочном сервере: создаёт мир, строит сцены и делает скриншоты. */
 @EventBusSubscriber(modid = "dndmod", value = Dist.CLIENT)
 public class Shots {
-    private record Step(int wait, Runnable action) {}
+    private record Step(int delay, Runnable action) {}
 
     private static final List<Step> steps = new ArrayList<>();
     private static int timer, index;
@@ -56,7 +56,7 @@ public class Shots {
             return;
         }
         if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null || index >= steps.size()) return;
-        if (++timer < steps.get(index).wait) return;
+        if (++timer < steps.get(index).delay) return;
         timer = 0;
         Step step = steps.get(index++);
         System.out.println("[dndmod-shots] шаг " + index + "/" + steps.size());
