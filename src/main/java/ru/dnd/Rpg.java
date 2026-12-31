@@ -49,7 +49,7 @@ class Rpg {
 
     enum Hero {
         WARRIOR("Воин", 8, 2, 0, 4), MAGE("Маг", 0, 0, 0.01, 0), ARCHER("Лучник", 0, 0, 0.015, 0),
-        ROGUE("Разбойник", 0, 1, 0.025, 0), HEALER("Целитель", 4, 0, 0, 2), PALADIN("Паладин", 10, 1, -0.005, 6);
+        ROGUE("Разбойник", 0, 1, 0.025, 0), HEALER("Целитель", 4, 0, 0, 2), PALADIN("Паладин", 10, 1, -0.005, 6), SUMMONER("Призыватель", 2, 0, 0.005, 2);
 
         final String title;
         final double health, damage, speed, armor;
@@ -140,21 +140,22 @@ class Rpg {
         return name == null ? null : Hero.valueOf(name);
     }
 
-    private static void apply(ServerPlayer p) {
+    static void apply(ServerPlayer p) {
         Hero hero = heroOf(p);
         if (hero == null) return;
-        modify(p, Attributes.MAX_HEALTH, hero.health);
-        modify(p, Attributes.ATTACK_DAMAGE, hero.damage);
+        int lessons = DndMod.instance.state.lessons.getOrDefault(p.getStringUUID(), 0);
+        modify(p, Attributes.MAX_HEALTH, hero.health + lessons * 2);
+        modify(p, Attributes.ATTACK_DAMAGE, hero.damage + lessons * 0.4);
         modify(p, Attributes.MOVEMENT_SPEED, hero.speed);
         modify(p, Attributes.ARMOR, hero.armor);
     }
 
-    private static int choose(ServerPlayer p, String id) {
+    static int choose(ServerPlayer p, String id) {
         Hero hero;
         try {
             hero = Hero.valueOf(id.toUpperCase());
         } catch (IllegalArgumentException e) {
-            say(p, "Классы: warrior, mage, archer, rogue, healer, paladin", ChatFormatting.YELLOW);
+            say(p, "Классы: warrior, mage, archer, rogue, healer, paladin, summoner", ChatFormatting.YELLOW);
             return 0;
         }
         if (heroOf(p) != null && !p.isCreative()) {
@@ -170,6 +171,7 @@ class Rpg {
             case ROGUE -> List.of(new ItemStack(Items.IRON_SWORD), item("potion_speed"));
             case HEALER -> List.of(item("life_staff"), item("potion_health"), item("potion_antidote"));
             case PALADIN -> List.of(new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_CHESTPLATE));
+            case SUMMONER -> List.of(item("contract_scroll"), item("contract_scroll"), item("summon_circle"));
         };
         kit.forEach(p.getInventory()::placeItemBackInInventory);
         if (hero == Hero.MAGE) DndMod.instance.state.learned.add(p.getStringUUID() + "|FIRE");
@@ -195,7 +197,7 @@ class Rpg {
             return 0;
         }
         var level = p.serverLevel();
-        var enemies = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(6), m -> m instanceof Enemy);
+        var enemies = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(6), m -> m instanceof Enemy || m instanceof Beast b && b.wild());
         switch (hero) {
             case WARRIOR -> enemies.forEach(m -> { m.hurt(p.damageSources().playerAttack(p), 8); m.knockback(1.2, p.getX() - m.getX(), p.getZ() - m.getZ()); });
             case MAGE -> enemies.forEach(m -> { m.hurt(p.damageSources().indirectMagic(p, p), 10); m.setRemainingFireTicks(80); });
@@ -204,6 +206,11 @@ class Rpg {
             case HEALER -> level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, p.getBoundingBox().inflate(8),
                     e -> e == p || e instanceof DndNpc n && n.owner.equals(p.getStringUUID())).forEach(e -> e.heal(14));
             case PALADIN -> p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 2));
+            case SUMMONER -> level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(24),
+                    m -> Familiars.ownerOf(m).equals(p.getStringUUID())).forEach(m -> {
+                        m.heal(30);
+                        m.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 300, 1));
+                    });
         }
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT, p.getX(), p.getY() + 1, p.getZ(), 80, 1.5, 0.8, 1.5, 0.1);
         p.getCooldowns().addCooldown(silver, 600);
@@ -213,7 +220,7 @@ class Rpg {
     // ---------- отряд ----------
     private static List<DndNpc> party(ServerPlayer p) {
         return p.serverLevel().getEntitiesOfClass(DndNpc.class, p.getBoundingBox().inflate(64),
-                n -> n.owner.equals(p.getStringUUID()));
+                n -> n.owner.equals(p.getStringUUID()) && !n.getTags().contains("dnd_familiar"));
     }
 
     private static int hire(ServerPlayer p) {

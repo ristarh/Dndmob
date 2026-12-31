@@ -24,6 +24,12 @@ class Magic {
         for (Spell spell : Spell.values()) {
             event.register(Registries.ITEM, DndMod.id(spell.item), () -> new Staff(spell));
         }
+        for (Spell spell : Spell.values()) {
+            event.register(Registries.ITEM, DndMod.id(bookId(spell)), () -> new Book(spell));
+        }
+        sword(event, "steel_sword", 4, -2.4f);
+        sword(event, "mithril_sword", 6, -2.0f);
+        sword(event, "obsidian_sword", 9, -2.8f);
         sword(event, "orc_cleaver", 5, -3.0f);
         sword(event, "dragon_blade", 6, -2.4f);
     }
@@ -31,6 +37,43 @@ class Magic {
     private static void sword(RegisterEvent event, String name, int damage, float speed) {
         event.register(Registries.ITEM, DndMod.id(name), () -> new SwordItem(Tiers.DIAMOND,
                 new Item.Properties().attributes(SwordItem.createAttributes(Tiers.DIAMOND, damage, speed))));
+    }
+
+    static String bookId(Spell spell) { return "book_" + spell.name().toLowerCase(java.util.Locale.ROOT); }
+
+    static ItemStack book(Spell spell) {
+        return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(DndMod.id(bookId(spell))));
+    }
+
+    static ItemStack staff(Spell spell) {
+        return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(DndMod.id(spell.item)));
+    }
+
+    /** Книга заклинания: прочитал - выучил и получил посох. */
+    static class Book extends Item {
+        private final Spell spell;
+
+        Book(Spell spell) {
+            super(new Item.Properties().stacksTo(1));
+            this.spell = spell;
+        }
+
+        @Override
+        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (player instanceof ServerPlayer sp) {
+                if (!DndMod.instance.state.learned.add(sp.getStringUUID() + "|" + spell.name())) {
+                    sp.displayClientMessage(Component.literal("Это заклинание вы уже знаете."), true);
+                    return InteractionResultHolder.fail(stack);
+                }
+                DndMod.instance.state.save(sp.server);
+                if (!sp.isCreative()) stack.shrink(1);
+                sp.getInventory().placeItemBackInInventory(staff(spell));
+                sp.sendSystemMessage(Component.literal("Вы прочитали книгу и изучили «" + spell.title + "»!")
+                        .withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
     }
 
     static class Staff extends Item {
@@ -94,6 +137,24 @@ class Magic {
                     p.push(look.x * 2, 0.4, look.z * 2);
                     p.hurtMarked = true;
                     p.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 80));
+                }
+                case EARTH -> near.forEach(e -> {
+                    level.sendParticles(spell.particle, e.getX(), e.getY() + 0.5, e.getZ(), 30, 0.3, 0.8, 0.3, 0);
+                    e.hurt(p.damageSources().indirectMagic(p, p), 8);
+                    e.push(0, 0.6, 0);
+                    e.hurtMarked = true;
+                });
+                case LIGHT -> near.forEach(e -> {
+                    e.hurt(p.damageSources().indirectMagic(p, p), e.isInvertedHealAndHarm() ? 16 : 6);
+                    e.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100));
+                });
+                case BLOOD -> near.forEach(e -> {
+                    if (e.hurt(p.damageSources().indirectMagic(p, p), 6)) p.heal(3);
+                });
+                case POISON -> near.forEach(e -> e.addEffect(new MobEffectInstance(MobEffects.WITHER, 120, 1)));
+                case METEOR -> {
+                    level.sendParticles(spell.particle, aim.x, aim.y + 4, aim.z, 60, 0.5, 3, 0.5, 0);
+                    level.explode(p, aim.x, aim.y + 0.5, aim.z, 3.0f, Level.ExplosionInteraction.NONE);
                 }
             }
         }

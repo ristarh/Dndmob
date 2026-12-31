@@ -29,9 +29,19 @@ class State {
     Map<String, String> classes = new HashMap<>();
     int autoStep;          // сколько мест уже построено само
     Map<String, Integer> guild = new HashMap<>();          // игрок -> выполненные задания
+    Map<String, List<Fam>> familiars = new HashMap<>();
+    Map<String, Integer> bossKills = new HashMap<>();
+    Map<String, Long> summonReady = new HashMap<>();
+    Map<String, String> cults = new HashMap<>();
+    Map<String, Integer> lessons = new HashMap<>();
+    Map<String, Long> lessonDay = new HashMap<>();
+    Map<String, Order> orders = new HashMap<>();           // заказ у кузнеца
+    Map<String, Long> service = new HashMap<>();           // игрок на службе -> день последней платы
 
     static class Quest { String race, text, target; boolean kill; int count, progress, reward; }
-    static class City { int x, y, z, jailZ; }
+    static class City { int x, y, z, jailZ, jailX, r = 17; }
+    static class Fam { String kind; int level = 1, xp; }
+    static class Order { String sword; long ready; }
     static class Prisoner { String race; long until; }
 
     private static Path file(MinecraftServer server) {

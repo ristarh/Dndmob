@@ -123,11 +123,9 @@ class Guild {
             return 0;
         }
         BlockPos o = BlockPos.containing(source.getPosition()).offset(0, -1, 22);
-        for (State.City c : state.cities.values()) {
-            if (Math.abs(c.x - o.getX()) < 40 && Math.abs(c.z - o.getZ()) < 40 && Math.abs(c.y - o.getY()) < 24) {
-                tell(source, "Слишком близко к другому городу.", ChatFormatting.YELLOW);
-                return 0;
-            }
+        if (Build.tooClose(o, 20)) {
+            tell(source, "Слишком близко к другой постройке.", ChatFormatting.YELLOW);
+            return 0;
         }
         for (int x = -24; x <= 24; x += 8) for (int z = -24; z <= 24; z += 8) level.getChunkAt(o.offset(x, 0, z));
         try {
@@ -165,7 +163,7 @@ class Guild {
                     "Авантюрист " + r.names.get(looks[i] < 3 ? looks[i] * 2 : (looks[i] - 3) * 2 + 1), "adventurer", 4);
         }
         State.City c = new State.City();
-        c.x = o.getX(); c.y = o.getY(); c.z = o.getZ(); c.jailZ = 14;
+        c.x = o.getX(); c.y = o.getY(); c.z = o.getZ(); c.jailZ = 14; c.r = 20;
         state.cities.put("guild_" + region, c);
         state.save(source.getServer());
         tell(source, "Гильдия открыта! Перенестись: /dnd tp guild_" + region, ChatFormatting.GOLD);

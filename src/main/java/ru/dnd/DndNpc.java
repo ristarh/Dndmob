@@ -98,7 +98,7 @@ public class DndNpc extends PathfinderMob {
         Player player = level().getPlayerByUUID(java.util.UUID.fromString(owner));
         if (player == null) return;
         LivingEntity foe = player.getLastHurtByMob() != null ? player.getLastHurtByMob() : player.getLastHurtMob();
-        boolean friend = foe instanceof Player || foe instanceof DndNpc n && n.owner.equals(owner);
+        boolean friend = foe instanceof Player || foe != null && Familiars.ownerOf(foe).equals(owner);
         if (foe != null && foe.isAlive() && !friend && distanceToSqr(foe) < 256) {
             setTarget(foe);
             return;

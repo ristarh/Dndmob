@@ -185,20 +185,27 @@ public class DndMod {
             });
             Magic.register(event);
             Rpg.registerItems(event);
+            Familiars.registerContent(event);
             event.register(Registries.ENTITY_TYPE, id("wagon"), () -> {
                 Wagon.TYPE = EntityType.Builder.<Wagon>of(Wagon::new, MobCategory.MISC).sized(1.8f, 1.6f)
                         .passengerAttachments(1.15f).updateInterval(1).build("wagon");
                 return Wagon.TYPE;
             });
         });
-        modBus.addListener((EntityAttributeCreationEvent event) -> event.put(NPC, DndNpc.createAttributes().build()));
+        modBus.addListener((EntityAttributeCreationEvent event) -> {
+            event.put(NPC, DndNpc.createAttributes().build());
+            event.put(Familiars.BEAST, Beast.createAttributes().build());
+        });
         World.register();
         Guild.register();
         Wagon.register();
         AutoWorld.register();
         Rpg.register();
+        Academy.register();
+        Familiars.register();
+        Shops.register();
 
-        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); });
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); Familiars.reset(); });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> state.save(event.getServer()));
 
         NeoForge.EVENT_BUS.addListener((ServerChatEvent event) -> {
@@ -277,7 +284,10 @@ public class DndMod {
                                         .executes(ctx -> {
                                             State.City c = state.cities.get(StringArgumentType.getString(ctx, "race"));
                                             if (c == null) return 0;
-                                            teleport(ctx.getSource().getPlayerOrException(), Cities.plaza(c));
+                                            BlockPos to = Cities.plaza(c);
+                                            // к боссу переносим на край арены, а не ему на голову
+                                            if (StringArgumentType.getString(ctx, "race").startsWith("lair_")) to = to.offset(0, 0, 11);
+                                            teleport(ctx.getSource().getPlayerOrException(), to);
                                             return 1;
                                         })))
                         .then(Commands.literal("quest").executes(ctx -> quest(ctx.getSource().getPlayerOrException())))
@@ -312,19 +322,17 @@ public class DndMod {
             case "sky" -> new BlockPos(here.getX(), 180, here.getZ());
             default -> here.offset(0, -1, Cities.radius(capital) + 5);
         };
-        for (State.City other : state.cities.values()) {
-            if (Math.abs(other.x - origin.getX()) < 40 && Math.abs(other.z - origin.getZ()) < 40
-                    && Math.abs(other.y - origin.getY()) < 16) {
-                source.sendFailure(Component.literal("Слишком близко к другому городу. Отойди хотя бы на 60 блоков."));
-                return 0;
-            }
+        if (Build.tooClose(origin, Cities.radius(capital))) {
+            source.sendFailure(Component.literal("Слишком близко к другой постройке. Отойди подальше."));
+            return 0;
         }
-        for (int x = -24; x <= 24; x += 8) for (int z = -24; z <= 24; z += 8) level.getChunkAt(origin.offset(x, 0, z));
         Cities.build(level, origin, raceId, race, capital);
         Cities.populate(level, origin, raceId, race, capital);
         State.City c = new State.City();
         c.x = origin.getX(); c.y = origin.getY(); c.z = origin.getZ();
         c.jailZ = Cities.jailDistance(capital);
+        c.jailX = Cities.jailX(capital);
+        c.r = Cities.radius(capital);
         state.cities.put(key, c);
         state.save(source.getServer());
         source.sendSuccess(() -> Component.literal((capital ? race.city : race.village) + ": построено. Перенестись: /dnd tp " + key), false);
@@ -378,6 +386,8 @@ public class DndMod {
         if (server.getTickCount() % 20 != 0) return;
         World.tick(server);
         AutoWorld.tick(server);
+        Familiars.tick(server);
+        Shops.tick(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             String key = player.getStringUUID();
             State.Prisoner prisoner = state.prisoners.get(key);
@@ -397,7 +407,7 @@ public class DndMod {
             String raceId = state.wanted.get(key);
             if (raceId == null) continue;
             for (DndNpc guard : player.serverLevel().getEntitiesOfClass(DndNpc.class, player.getBoundingBox().inflate(40),
-                    n -> n.isGuard() && n.race().equals(raceId))) {
+                    n -> n.isGuard() && n.owner.isEmpty() && n.race().equals(raceId))) {
                 guard.clearRestriction();
                 guard.setTarget(player);
             }
@@ -474,10 +484,10 @@ public class DndMod {
         talks.put(player.getUUID(), talk);
         if (npc.getTarget() == player) npc.setTarget(null);
         button(player, "[Задание]", "/dnd quest");
-        if (!npc.isGuard()) button(player, "[Зелья]", "/dnd potions");
+        Shops.buttons(player, npc);
+        Academy.buttons(player, npc);
         if (npc.role.equals("adventurer") && npc.owner.isEmpty()) button(player, "[Нанять в отряд: 30 серебра]", "/dnd hire");
         if (npc.role.equals("guildmaster") || npc.role.equals("receptionist")) button(player, "[Гильдия]", "/dnd join");
-        if (npc.role.startsWith("teacher:")) button(player, "[Учиться магии]", "/dnd learn");
         if (npc.mood() != DndNpc.CALM) button(player, "[Пощадить]", "/dnd spare");
         else if (atWar(player, npc.race())) button(player, "[Заплатить дань: 15 серебра]", "/dnd tribute");
         info(player, "Разговор начат. Пишите в чат (клавиша T). Выход: /dnd bye");
@@ -511,6 +521,8 @@ public class DndMod {
                     .append("тогда добавь в JSON \"peace\":true.\n");
         }
         system.append(World.context(player, talk.npc));
+        system.append(Academy.context(talk.npc));
+        system.append(Shops.context(talk.npc));
         system.append(Guild.context(player, talk.npc));
         State.Quest q = state.quests.get(player.getStringUUID());
         if (q != null) system.append("У игрока есть задание: ").append(q.text).append(".\n");

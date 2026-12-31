@@ -20,30 +20,40 @@ class AutoWorld {
 
     private static List<Job> plan(BlockPos spawn) {
         List<Job> jobs = new ArrayList<>();
-        jobs.add(new Job("dnd academy", spawn.getX() + 90, spawn.getZ(), 26));
+        jobs.add(new Job("dnd academy", spawn.getX() - 180, spawn.getZ(), Academy.RADIUS + 5));
         List<String> races = new ArrayList<>(DndMod.instance.config.races.keySet());
         for (int i = 0; i < races.size(); i++) {
             double angle = Math.PI * 2 * i / races.size();
             // люди ближе всех к спавну, остальные дальше
-            int radius = i == 0 ? 200 : 700;
+            int radius = i == 0 ? 240 : 1000;
             int x = spawn.getX() + (int) (Math.cos(angle) * radius);
             int z = spawn.getZ() + (int) (Math.sin(angle) * radius);
             String race = races.get(i);
-            jobs.add(new Job("dnd city " + race, x, z, 22));
-            jobs.add(new Job("dnd village " + race, x + 80, z, 17));
-            jobs.add(new Job("dnd guild " + race, x, z + 80, 22));
+            jobs.add(new Job("dnd city " + race, x, z, Cities.radius(true) + 5));
+            jobs.add(new Job("dnd village " + race, x + 130, z, Cities.radius(false) + 5));
+            jobs.add(new Job("dnd guild " + race, x, z + 110, 22));
         }
         // крепости и подземелья
         String[] forts = {"human", "orc", "goblin", "demon", "dragon", "wolf"};
         for (int i = 0; i < forts.length; i++) {
             double angle = Math.PI * 2 * (i + 0.5) / forts.length;
-            jobs.add(new Job("dnd fortress " + forts[i], spawn.getX() + (int) (Math.cos(angle) * 450),
-                    spawn.getZ() + (int) (Math.sin(angle) * 450), 28));
+            jobs.add(new Job("dnd fortress " + forts[i], spawn.getX() + (int) (Math.cos(angle) * 620),
+                    spawn.getZ() + (int) (Math.sin(angle) * 620), 28));
         }
         for (int i = 0; i < 8; i++) {
             double angle = Math.PI * 2 * (i + 0.25) / 8;
-            jobs.add(new Job("dnd dungeon", spawn.getX() + (int) (Math.cos(angle) * 330),
-                    spawn.getZ() + (int) (Math.sin(angle) * 330), 0));
+            jobs.add(new Job("dnd dungeon", spawn.getX() + (int) (Math.cos(angle) * 480),
+                    spawn.getZ() + (int) (Math.sin(angle) * 480), 0));
+        }
+        // логова боссов: чем выше ранг, тем дальше
+        int n = 0;
+        for (BeastKind kind : BeastKind.values()) {
+            if (!kind.boss) continue;
+            double angle = Math.PI * 2 * (n + 0.75) / 13;
+            int radius = kind.rank >= 5 ? 1500 : kind.rank >= 3 ? 780 : 370;
+            jobs.add(new Job("dnd lair " + kind.id, spawn.getX() + (int) (Math.cos(angle) * radius),
+                    spawn.getZ() + (int) (Math.sin(angle) * radius), 20));
+            n++;
         }
         return jobs;
     }
@@ -90,6 +100,7 @@ class AutoWorld {
         c.y = pos.getY();
         c.z = pos.getZ();
         c.jailZ = 10;
+        c.r = kind.startsWith("fort") ? 24 : 8;
         state.cities.put(kind + "_" + n, c);
     }
 

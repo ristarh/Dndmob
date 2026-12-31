@@ -1,12 +1,22 @@
 plugins { id 'net.neoforged.moddev' version '2.0.78' }
 
-version = '13.0.0'
+version = '14.0.0'
 base { archivesName = 'dndmod' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 neoForge {
     version = '21.1.172'
     mods { dndmod { sourceSet sourceSets.main } }
+    runs {
+        client {
+            client()
+            programArguments.addAll('--width', '1600', '--height', '900')
+            if (project.hasProperty('shots')) systemProperty 'dndmod.shots', 'true'
+        }
+    }
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// съёмка скриншотов нужна только для проверки, в мод не попадает
+jar { exclude 'ru/dnd/Shots*' }

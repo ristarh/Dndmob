@@ -35,7 +35,7 @@ s=Image.new('RGB',(1000,500),(214,218,228)); d=ImageDraw.Draw(s)
 for i,(t,im) in enumerate(icons):
     x,y=(i%4)*250,(i//4)*250; big=im.resize((192,192),Image.NEAREST)
     s.paste(big,(x+29,y+10),big); d.text((x+125,y+225),t,font=font,fill=(30,30,40),anchor='mm')
-s.save('/home/claude/weapons.png')
+s.save('/tmp/weapons.png')
 
 # монеты и зелья
 extra={}; pics=[]
@@ -60,4 +60,53 @@ for l in('ru_ru','en_us'):
 s=Image.new('RGB',(1000,500),(214,218,228)); d=ImageDraw.Draw(s)
 for i,(t,im) in enumerate(pics):
     x,y=(i%4)*250,(i//4)*250; big=im.resize((192,192),Image.NEAREST); s.paste(big,(x+29,y+10),big); d.text((x+125,y+225),t,font=font,fill=(30,30,40),anchor='mm')
-s.save('/home/claude/coins_potions.png')
+s.save('/tmp/coins.png')
+
+# новые мечи, посохи, книги, свиток и круг призыва
+new={}
+def put(key,title,im,parent='generated'):
+    im.save(A+f'textures/item/{key}.png')
+    json.dump({'parent':f'minecraft:item/{parent}','textures':{'layer0':f'dndmod:item/{key}'}},open(A+f'models/item/{key}.json','w'))
+    new['item.dndmod.'+key]=title
+def blank(): im=Image.new('RGBA',(32,32),(0,0,0,0)); return im,ImageDraw.Draw(im)
+for key,title,blade,gem in(('steel_sword','Стальной клинок',(196,206,220),(70,110,220)),('mithril_sword','Мифриловый меч',(150,236,240),(250,250,255)),('obsidian_sword','Обсидиановый двуручник',(64,42,92),(196,90,255))):
+    im,d=blank(); wide=key=='obsidian_sword'
+    d.polygon([(10,19),(26,3),(30,2),(29,7),(14,23)] if not wide else [(8,18),(22,4),(30,1),(31,11),(16,25)],fill=blade+(255,),outline=dk(blade))
+    d.line([(13,19),(27,5)],fill=gem+(255,),width=1)
+    d.line([(3,29),(12,20)],fill=(70,44,30,255),width=4); d.line([(7,15),(18,26)],fill=(236,192,80,255),width=3); d.ellipse([1,27,5,31],fill=gem+(255,))
+    put(key,title,im,'handheld')
+for key,title,a,b in(('earth_staff','Посох камня',(150,110,70),(120,170,80)),('light_staff','Посох света',(255,236,150),(255,255,255)),
+        ('blood_staff','Кровавый посох',(170,10,30),(255,90,100)),('poison_staff','Посох яда',(110,190,40),(200,255,90)),('meteor_staff','Посох метеора',(255,80,20),(255,230,90))):
+    im,d=blank()
+    d.line([(4,28),(21,11)],fill=(92,58,34,255),width=3); d.line([(3,29),(6,26)],fill=(230,190,80,255),width=3)
+    d.arc([16,2,30,16],20,250,fill=(236,192,80,255),width=2)
+    d.polygon([(23,3),(28,9),(23,15),(18,9)],fill=a+(255,),outline=dk(a)); d.polygon([(23,5),(25,9),(22,9)],fill=b+(255,))
+    put(key,title,im,'handheld')
+for spell,title,c in(('fire','Пламя',(216,80,30)),('ice','Ледяная буря',(90,170,230)),('lightning','Молния',(230,196,40)),('heal','Исцеление',(60,170,90)),
+        ('wind','Порыв ветра',(130,190,190)),('shadow','Теневой рывок',(100,50,160)),('earth','Каменные шипы',(130,96,60)),('light','Святой свет',(236,214,130)),
+        ('blood','Кровавая жатва',(150,20,36)),('poison','Ядовитое облако',(90,150,40)),('meteor','Метеор',(200,56,20))):
+    im,d=blank()
+    d.rectangle([7,3,26,28],fill=c+(255,),outline=dk(c),width=2); d.rectangle([4,3,8,28],fill=dk(c,0.65)); d.rectangle([10,28,26,30],fill=(240,230,200,255))
+    d.ellipse([12,9,22,19],outline=(250,226,130,255),width=2); d.polygon([(17,10),(20,16),(14,16)],fill=(255,255,255,255))
+    for x,y in((10,5),(23,5),(10,24),(23,24)): d.rectangle([x,y,x+1,y+1],fill=(250,226,130,255))
+    put('book_'+spell,'Книга: '+title,im)
+im,d=blank()
+d.rectangle([7,6,25,26],fill=(238,222,180,255),outline=(150,120,80,255)); d.rectangle([5,4,27,8],fill=(196,160,110,255),outline=(110,80,50,255)); d.rectangle([5,24,27,28],fill=(196,160,110,255),outline=(110,80,50,255))
+d.ellipse([11,11,21,21],outline=(180,30,40,255),width=2); d.line([(16,11),(16,21)],fill=(180,30,40,255)); d.line([(11,16),(21,16)],fill=(180,30,40,255))
+put('contract_scroll','Свиток контракта',im)
+# круг призыва: плоский блок
+os.makedirs(A+'textures/block',exist_ok=True); os.makedirs(A+'models/block',exist_ok=True); os.makedirs(A+'blockstates',exist_ok=True)
+import math
+S=64; c=Image.new('RGBA',(S,S),(0,0,0,0)); d=ImageDraw.Draw(c)
+for r,w,col in((31,3,(196,90,255)),(24,1,(255,200,255)),(12,2,(120,220,255))): d.ellipse([S/2-r,S/2-r,S/2+r-1,S/2+r-1],outline=col+(255,),width=w)
+pts=[(S/2+28*math.cos(-math.pi/2+i*4*math.pi/5),S/2+28*math.sin(-math.pi/2+i*4*math.pi/5)) for i in range(5)]
+d.line(pts+[pts[0]],fill=(236,130,255,255),width=2)
+for i in range(16):
+    a=i*math.pi/8; x,y=S/2+27*math.cos(a),S/2+27*math.sin(a); d.rectangle([x-1,y-1,x+1,y+1],fill=(255,236,150,255))
+c.save(A+'textures/block/summon_circle.png')
+json.dump({'parent':'minecraft:block/carpet','render_type':'minecraft:cutout','textures':{'wool':'dndmod:block/summon_circle'}},open(A+'models/block/summon_circle.json','w'))
+json.dump({'variants':{'':{'model':'dndmod:block/summon_circle'}}},open(A+'blockstates/summon_circle.json','w'))
+json.dump({'parent':'minecraft:item/generated','textures':{'layer0':'dndmod:block/summon_circle'}},open(A+'models/item/summon_circle.json','w'))
+new['block.dndmod.summon_circle']='Круг призыва'
+for l in('ru_ru','en_us'):
+    all_=json.load(open(A+f'lang/{l}.json')); all_.update(new); json.dump(all_,open(A+f'lang/{l}.json','w'),ensure_ascii=False)

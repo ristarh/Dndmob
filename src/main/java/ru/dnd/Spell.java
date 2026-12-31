@@ -9,7 +9,12 @@ enum Spell {
     LIGHTNING("storm_staff", "Молния", ParticleTypes.ELECTRIC_SPARK),
     HEAL("life_staff", "Исцеление", ParticleTypes.HEART),
     WIND("wind_staff", "Порыв ветра", ParticleTypes.CLOUD),
-    SHADOW("shadow_staff", "Теневой рывок", ParticleTypes.WITCH);
+    SHADOW("shadow_staff", "Теневой рывок", ParticleTypes.WITCH),
+    EARTH("earth_staff", "Каменные шипы", ParticleTypes.COMPOSTER),
+    LIGHT("light_staff", "Святой свет", ParticleTypes.END_ROD),
+    BLOOD("blood_staff", "Кровавая жатва", ParticleTypes.CRIMSON_SPORE),
+    POISON("poison_staff", "Ядовитое облако", ParticleTypes.ITEM_SLIME),
+    METEOR("meteor_staff", "Метеор", ParticleTypes.LAVA);
 
     final String item, title;
     final ParticleOptions particle;

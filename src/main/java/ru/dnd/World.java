@@ -9,25 +9,21 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.*;
 
+import static ru.dnd.Build.set;
+
 /** Академия, свадьбы, экономика и дипломатия. */
 class World {
-    private static final int LESSON_PRICE = 15;
-    private static final String[] ACADEMY_RACES = {"highelf", "snowelf", "human", "elf", "darkelf", "dwarf", "angel", "fairy", "vampire"};
 
     private static class Wedding {
         DndNpc bride, groom;
@@ -50,8 +46,6 @@ class World {
     static void register() {
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> event.getDispatcher().register(
                 Commands.literal("dnd")
-                        .then(Commands.literal("academy").requires(s -> s.hasPermission(2)).executes(c -> academy(c.getSource())))
-                        .then(Commands.literal("learn").executes(c -> as(c, World::learn)))
                         .then(Commands.literal("wedding").executes(c -> as(c, World::wedding)))
                         .then(Commands.literal("sell").executes(c -> as(c, World::sell)))
                         .then(Commands.literal("gift").executes(c -> as(c, World::gift)))
@@ -103,12 +97,6 @@ class World {
         StringBuilder s = new StringBuilder("Репутация игрока у твоего народа: ").append(reputation(p, npc.race()))
                 .append(" (от -100 до 100).\n");
         if (!npc.spouse.isEmpty()) s.append("Ты состоишь в браке, супруг: ").append(npc.spouse).append(".\n");
-        if (npc.role.startsWith("teacher:")) {
-            s.append("Ты преподаватель магии в академии, учишь заклинанию «")
-                    .append(Spell.valueOf(npc.role.substring(8)).title).append("». Не торгуешь.\n");
-        } else if (npc.role.equals("student")) {
-            s.append("Ты ученик академии магии, говоришь про учёбу, экзамены и однокурсников.\n");
-        }
         return s.toString();
     }
 
@@ -189,108 +177,6 @@ class World {
         state.save(server);
     }
 
-    // ---------- академия ----------
-    private static void set(ServerLevel level, BlockPos pos, Block block) {
-        level.setBlock(pos, block.defaultBlockState(), 3);
-    }
-
-    private static DndNpc person(ServerLevel level, BlockPos pos, String race, int look, String name, String role) {
-        DndNpc npc = DndMod.NPC.create(level);
-        if (npc == null) return null;
-        Config.Race r = mod().config.races.get(race);
-        npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
-        npc.setup(race, look, name, look < 3 ? "Ты взрослая женщина." : "Ты взрослый мужчина.", r.height);
-        npc.role = role;
-        npc.restrictTo(pos, role.equals("student") ? 8 : 2);
-        level.addFreshEntity(npc);
-        return npc;
-    }
-
-    private static int academy(CommandSourceStack source) {
-        ServerLevel level = source.getLevel();
-        if (level.dimension() != Level.OVERWORLD || mod().state.cities.containsKey("academy")) {
-            tell(source, "Академия уже есть (/dnd tp academy) или это не обычный мир.", ChatFormatting.YELLOW);
-            return 0;
-        }
-        BlockPos o = BlockPos.containing(source.getPosition()).offset(0, -1, 26);
-        for (State.City c : mod().state.cities.values()) {
-            if (Math.abs(c.x - o.getX()) < 45 && Math.abs(c.z - o.getZ()) < 45 && Math.abs(c.y - o.getY()) < 16) {
-                tell(source, "Слишком близко к городу.", ChatFormatting.YELLOW);
-                return 0;
-            }
-        }
-        for (int x = -24; x <= 24; x += 8) for (int z = -24; z <= 24; z += 8) level.getChunkAt(o.offset(x, 0, z));
-        for (int x = -18; x <= 18; x++) {
-            for (int z = -18; z <= 18; z++) {
-                boolean edge = Math.abs(x) == 18 || Math.abs(z) == 18;
-                set(level, o.offset(x, -1, z), Blocks.STONE);
-                set(level, o.offset(x, 0, z), (x + z) % 2 == 0 ? Blocks.SMOOTH_QUARTZ : Blocks.POLISHED_DIORITE);
-                for (int y = 1; y <= 16; y++) set(level, o.offset(x, y, z), Blocks.AIR);
-                if (edge && !(z == -18 && Math.abs(x) <= 2)) {
-                    for (int y = 1; y <= 7; y++) {
-                        boolean window = y >= 3 && y <= 5 && (x + z) % 4 == 0;
-                        set(level, o.offset(x, y, z), window ? Blocks.LIGHT_BLUE_STAINED_GLASS : Blocks.STONE_BRICKS);
-                    }
-                }
-            }
-        }
-        // башни по углам
-        for (int sx : new int[]{-1, 1}) for (int sz : new int[]{-1, 1}) {
-            for (int y = 1; y <= 12; y++) for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) {
-                set(level, o.offset(sx * (18 - x), y, sz * (18 - z)), Blocks.DEEPSLATE_BRICKS);
-            }
-            set(level, o.offset(sx * 17, 13, sz * 17), Blocks.SEA_LANTERN);
-            set(level, o.offset(sx * 17, 14, sz * 17), Blocks.AMETHYST_BLOCK);
-        }
-        // кристалл в центре и библиотека у северной стены
-        for (int y = 1; y <= 3; y++) set(level, o.offset(0, y, 0), Blocks.QUARTZ_PILLAR);
-        set(level, o.offset(0, 4, 0), Blocks.AMETHYST_BLOCK);
-        set(level, o.offset(0, 5, 0), Blocks.SEA_LANTERN);
-        for (int x = -14; x <= 14; x++) for (int y = 1; y <= 4; y++) set(level, o.offset(x, y, 17), Blocks.BOOKSHELF);
-
-        var races = mod().config.races;
-        Spell[] spells = Spell.values();
-        for (int i = 0; i < spells.length; i++) {
-            String race = ACADEMY_RACES[i];
-            BlockPos at = o.offset(i < 3 ? -12 : 12, 1, -8 + (i % 3) * 9);
-            set(level, at.offset(i < 3 ? 4 : -4, 0, 0), Blocks.TARGET);
-            person(level, at, race, i % 2 == 0 ? 5 : 2, "Магистр " + races.get(race).names.get(i % 2), "teacher:" + spells[i].name());
-        }
-        for (int i = 0; i < 12; i++) {
-            String race = ACADEMY_RACES[i % ACADEMY_RACES.length];
-            person(level, o.offset(-6 + (i % 4) * 4, 1, -10 + (i / 4) * 4), race, new int[]{1, 4, 0, 5}[i % 4],
-                    "Ученик " + races.get(race).names.get(i % 6), "student");
-        }
-        State.City c = new State.City();
-        c.x = o.getX(); c.y = o.getY(); c.z = o.getZ(); c.jailZ = 10;
-        mod().state.cities.put("academy", c);
-        mod().state.save(source.getServer());
-        tell(source, "Академия Астерии построена.", ChatFormatting.GREEN);
-        return 1;
-    }
-
-    private static int learn(ServerPlayer p) {
-        DndNpc npc = mod().talkingTo(p);
-        if (npc == null || !npc.role.startsWith("teacher:")) {
-            say(p, "Поговорите с учителем в академии.", ChatFormatting.YELLOW);
-            return 0;
-        }
-        Spell spell = Spell.valueOf(npc.role.substring(8));
-        String key = p.getStringUUID() + "|" + spell.name();
-        if (mod().state.learned.contains(key)) {
-            say(p, "Вы уже знаете заклинание «" + spell.title + "».", ChatFormatting.YELLOW);
-            return 0;
-        }
-        if (!Rpg.take(p, LESSON_PRICE)) return 0;
-        npc.cast(spell);
-        mod().state.learned.add(key);
-        Item staff = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("dndmod", spell.item));
-        p.getInventory().placeItemBackInInventory(new ItemStack(staff));
-        mod().state.save(p.server);
-        say(p, "Вы изучили «" + spell.title + "» и получили посох. Правый клик, чтобы колдовать.", ChatFormatting.LIGHT_PURPLE);
-        return 1;
-    }
-
     // ---------- свадьбы ----------
     private static int wedding(ServerPlayer p) {
         if (wedding != null) {
@@ -366,9 +252,5 @@ class World {
                     if (error == null) watchers.forEach(p -> say(p, text, ChatFormatting.WHITE));
                 }));
         wedding = null;
-    }
-
-    private static void tell(CommandSourceStack source, String text, ChatFormatting color) {
-        source.sendSuccess(() -> Component.literal(text).withStyle(color), false);
     }
 }

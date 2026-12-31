@@ -9,15 +9,17 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Random;
 
-/** Столица: стена, 4 дома, темница, тронный зал. Поселение: 2 дома и темница. */
+/** Столица 121x121: стены, замок, площадь, рынок, лавки, кузница, десятки домов. Поселение 65x65. */
 class Cities {
     static BlockPos plaza(State.City c) { return new BlockPos(c.x, c.y + 1, c.z); }
 
-    static BlockPos jail(State.City c) { return new BlockPos(c.x, c.y + 1, c.z - c.jailZ); }
+    static BlockPos jail(State.City c) { return new BlockPos(c.x + c.jailX, c.y + 1, c.z - c.jailZ); }
 
-    static int radius(boolean capital) { return capital ? 17 : 12; }
+    static int radius(boolean capital) { return capital ? 60 : 32; }
 
-    static int jailDistance(boolean capital) { return capital ? 13 : 8; }
+    static int jailDistance(boolean capital) { return capital ? 34 : 18; }
+
+    static int jailX(boolean capital) { return capital ? -34 : -18; }
 
     private record Theme(Block wall, Block floor, Block roof, Block pillar, Block lamp) {}
 
@@ -45,43 +47,252 @@ class Cities {
 
     static void build(ServerLevel level, BlockPos o, String id, Config.Race race, boolean capital) {
         Theme t = theme(id);
-        boolean under = race.place.equals("under");
+        boolean under = race.place.equals("under"), sky = race.place.equals("sky");
         int r = radius(capital);
-        for (int x = -r; x <= r; x++) {
-            for (int z = -r; z <= r; z++) {
-                boolean edge = Math.abs(x) == r || Math.abs(z) == r;
-                set(level, o.offset(x, -1, z), Blocks.STONE);
-                set(level, o.offset(x, 0, z), t.floor);
-                for (int y = 1; y <= 11; y++) set(level, o.offset(x, y, z), edge && under ? t.wall : Blocks.AIR);
-                if (under) set(level, o.offset(x, 12, z), Blocks.DEEPSLATE);
-                // в небесном городе вход закрыт, чтобы никто не упал
-                boolean gate = z == r && Math.abs(x) <= 2 && !race.place.equals("sky");
-                if (edge && !gate) for (int y = 1; y <= 3; y++) set(level, o.offset(x, y, z), t.wall);
+        int ceiling = 26;
+        Build.ground(level, o, r, t.floor, ceiling);
+
+        // мостовые: главный крест и кольцевые улицы
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            int ax = Math.abs(x), az = Math.abs(z);
+            boolean main = ax <= 2 || az <= 2;
+            boolean ringStreet = capital ? (ax == 28 || az == 28 || ax == 29 || az == 29) : (ax == 16 || az == 16);
+            boolean plaza = ax <= 11 && az <= 11;
+            if (plaza) set(level, o.offset(x, 0, z), (x + z) % 2 == 0 ? Blocks.SMOOTH_STONE : Blocks.POLISHED_ANDESITE);
+            else if (main) set(level, o.offset(x, 0, z), Blocks.STONE_BRICKS);
+            else if (ringStreet) set(level, o.offset(x, 0, z), Blocks.COBBLESTONE);
+        }
+        // стены с зубцами, ворота на четыре стороны
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            int edge = Math.max(Math.abs(x), Math.abs(z));
+            if (edge < r - 1) continue;
+            boolean gate = (Math.abs(x) <= 3 || Math.abs(z) <= 3) && !sky;
+            int top = under ? ceiling : 8;
+            for (int y = 1; y <= top; y++) if (!gate || y > 5) set(level, o.offset(x, y, z), t.wall);
+            if (!under && edge == r && (x + z) % 2 == 0) set(level, o.offset(x, 9, z), t.wall);
+        }
+        if (under) {
+            for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+                set(level, o.offset(x, ceiling + 1, z), x % 9 == 0 && z % 9 == 0 ? t.lamp : Blocks.DEEPSLATE);
             }
         }
-        for (int x : new int[]{-r + 4, r - 4}) for (int z : new int[]{-r + 4, r - 4}) set(level, o.offset(x, 0, z), t.lamp);
+        for (int sx : new int[]{-1, 0, 1}) for (int sz : new int[]{-1, 0, 1}) {
+            if (sx == 0 && sz == 0) continue;
+            int px = sx * (r - 1), pz = sz * (r - 1);
+            if (sx == 0) { Build.tower(level, o.offset(-6, 0, pz), 2, 11, t.wall, t.roof); Build.tower(level, o.offset(6, 0, pz), 2, 11, t.wall, t.roof); }
+            else if (sz == 0) { Build.tower(level, o.offset(px, 0, -6), 2, 11, t.wall, t.roof); Build.tower(level, o.offset(px, 0, 6), 2, 11, t.wall, t.roof); }
+            else Build.tower(level, o.offset(px, 0, pz), 3, 14, t.wall, t.roof);
+        }
+        // фонари вдоль улиц
+        for (int d = 14; d < r - 3; d += 9) {
+            for (int side : new int[]{-3, 3}) {
+                lampPost(level, o.offset(side, 0, d), t); lampPost(level, o.offset(side, 0, -d), t);
+                lampPost(level, o.offset(d, 0, side), t); lampPost(level, o.offset(-d, 0, side), t);
+            }
+        }
+        fountain(level, o.offset(7, 0, 7), t);
+        fountain(level, o.offset(-7, 0, -7), t);
+        for (int[] at : new int[][]{{-10, 10}, {10, -10}, {-10, -10}, {10, 10}}) lampPost(level, o.offset(at[0], 0, at[1]), t);
 
         if (capital) {
-            for (int x : new int[]{-10, 10}) for (int z : new int[]{-8, 8}) house(level, o.offset(x, 0, z), x > 0 ? -3 : 3, t);
-            throne(level, o.offset(-13, 0, 0), t);
+            castle(level, o, t);
+            // лавки вокруг площади
+            shop(level, o.offset(-19, 0, 10), 1, t, "smithy");
+            shop(level, o.offset(19, 0, 10), -1, t, "weapons");
+            shop(level, o.offset(-19, 0, -10), 1, t, "alchemy");
+            shop(level, o.offset(19, 0, -10), -1, t, "magic");
+            shop(level, o.offset(-10, 0, 20), 1, t, "tavern");
+            // рынок
+            for (int x = 9; x <= 23; x += 7) for (int z = 19; z <= 25; z += 6) stall(level, o.offset(x, 0, z), t, (x + z) / 6);
         } else {
-            house(level, o.offset(-8, 0, 0), 3, t);
-            house(level, o.offset(8, 0, 0), -3, t);
+            house(level, o.offset(-9, 0, -20), 4, 1, t, 7);
+            shop(level, o.offset(-9, 0, 9), 1, t, "smithy");
+            shop(level, o.offset(9, 0, 9), -1, t, "alchemy");
+            stall(level, o.offset(9, 0, -9), t, 1);
         }
-        if (capital) {   // замок: угловые башни с зубцами
-            for (int sx : new int[]{-1, 1}) for (int sz : new int[]{-1, 1}) tower(level, o.offset(sx * (r - 1), 0, sz * (r - 1)), t);
+        // жилые кварталы
+        int[] rows = capital ? new int[]{-50, -39, -20, -10, 10, 20, 39, 50} : new int[]{-25, -9, 9, 25};
+        int n = 0;
+        for (int x : rows) for (int z : rows) {
+            int ax = Math.abs(x), az = Math.abs(z);
+            boolean taken = capital ? (ax <= 20 && az <= 20) || (ax <= 24 && z <= -20) || (x > 0 && x <= 24 && z >= 18 && z <= 28)
+                    || (x == jailX(true) && z == -jailDistance(true)) || (ax == 39 && az == 39 && x < 0 && z < 0)
+                    : ax <= 9 && (az <= 9 || z == -25);
+            if (taken || capital && x == -39 && z == -39) continue;
+            if (Math.abs(x - jailX(capital)) < 7 && Math.abs(z + jailDistance(capital)) < 7) continue;
+            n++;
+            if (n % 9 == 4) garden(level, o.offset(x, 0, z), t);
+            else house(level, o.offset(x, 0, z), 3, x > 0 ? -1 : 1, t, n);
         }
-        jailCell(level, o.offset(0, 0, -jailDistance(capital)), capital ? 3 : 2, t);
-        for (int y = 1; y <= 4; y++) set(level, o.offset(0, y, -3), t.pillar);
-        set(level, o.offset(0, 5, -3), t.lamp);
+        jailCell(level, o.offset(jailX(capital), 0, -jailDistance(capital)), 3, t);
     }
 
-    private static void tower(ServerLevel level, BlockPos c, Theme t) {
-        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
-            for (int y = 1; y <= 8; y++) set(level, c.offset(x, y, z), x != 0 && z != 0 ? t.pillar : t.wall);
-            set(level, c.offset(x, 9, z), t.floor);
-            if ((x + z) % 2 == 0) set(level, c.offset(x, 10, z), x == 0 && z == 0 ? t.lamp : t.wall);
+    private static void lampPost(ServerLevel level, BlockPos p, Theme t) {
+        for (int y = 1; y <= 3; y++) set(level, p.above(y), Blocks.DARK_OAK_FENCE);
+        set(level, p.above(4), t.lamp);
+    }
+
+    private static void fountain(ServerLevel level, BlockPos c, Theme t) {
+        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+            boolean rim = Math.max(Math.abs(x), Math.abs(z)) == 3;
+            if (rim) set(level, c.offset(x, 1, z), t.wall);
+            else { set(level, c.offset(x, 0, z), Blocks.PRISMARINE_BRICKS); set(level, c.offset(x, 1, z), Blocks.WATER); }
         }
+        for (int y = 1; y <= 4; y++) set(level, c.above(y), t.pillar);
+        set(level, c.above(5), t.lamp);
+    }
+
+    private static void stall(ServerLevel level, BlockPos c, Theme t, int color) {
+        Block[] cloth = {Blocks.RED_WOOL, Blocks.BLUE_WOOL, Blocks.YELLOW_WOOL, Blocks.GREEN_WOOL, Blocks.PURPLE_WOOL, Blocks.ORANGE_WOOL};
+        for (int x : new int[]{-2, 2}) for (int z : new int[]{-1, 1}) for (int y = 1; y <= 3; y++) set(level, c.offset(x, y, z), Blocks.OAK_FENCE);
+        for (int x = -2; x <= 2; x++) for (int z = -1; z <= 1; z++) {
+            set(level, c.offset(x, 4, z), x % 2 == 0 ? cloth[Math.floorMod(color, cloth.length)] : Blocks.WHITE_WOOL);
+        }
+        for (int x = -1; x <= 1; x++) set(level, c.offset(x, 1, 1), Blocks.BARREL);
+        set(level, c.offset(0, 2, 1), color % 2 == 0 ? Blocks.MELON : Blocks.PUMPKIN);
+        set(level, c.offset(1, 2, 1), Blocks.HAY_BLOCK);
+    }
+
+    private static void garden(ServerLevel level, BlockPos c, Theme t) {
+        Block[] flowers = {Blocks.POPPY, Blocks.CORNFLOWER, Blocks.ALLIUM, Blocks.DANDELION, Blocks.PINK_TULIP};
+        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+            set(level, c.offset(x, 0, z), Blocks.GRASS_BLOCK);
+            if (Math.floorMod(x * 5 + z * 3, 4) == 0 && (Math.abs(x) > 1 || Math.abs(z) > 1)) {
+                set(level, c.offset(x, 1, z), flowers[Math.floorMod(x + z * 2, flowers.length)]);
+            }
+        }
+        for (int y = 1; y <= 4; y++) set(level, c.above(y), Blocks.OAK_LOG);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 4; y <= 6; y++) {
+            if (Math.abs(x) + Math.abs(z) + (y - 4) < 4 && !(x == 0 && z == 0 && y == 4)) set(level, c.offset(x, y, z), Blocks.OAK_LEAVES);
+        }
+    }
+
+    /** Дом (size=полуширина): дверь смотрит на сторону door (-1 запад, +1 восток). */
+    private static void house(ServerLevel level, BlockPos o, int size, int door, Theme t, int variant) {
+        int floors = variant % 3 == 0 ? 2 : 1;
+        int height = floors * 4;
+        for (int x = -size; x <= size; x++) for (int z = -size; z <= size; z++) {
+            boolean corner = Math.abs(x) == size && Math.abs(z) == size;
+            boolean edge = Math.abs(x) == size || Math.abs(z) == size;
+            set(level, o.offset(x, 0, z), Blocks.SPRUCE_PLANKS);
+            if (floors == 2 && !edge && !(x == -door * (size - 1) && z == size - 1)) set(level, o.offset(x, 4, z), Blocks.SPRUCE_PLANKS);
+            if (!edge) continue;
+            for (int y = 1; y <= height; y++) {
+                boolean beam = y % 4 == 0;
+                boolean window = y % 4 == 2 && (x == 0 || z == 0 || (variant % 2 == 0 && (Math.abs(x) == 1 || Math.abs(z) == 1)));
+                Block b = corner || beam ? t.pillar : window ? Blocks.GLASS : t.wall;
+                if (x == door * size && z == 0 && y <= 2) b = Blocks.AIR;
+                set(level, o.offset(x, y, z), b);
+            }
+        }
+        for (int i = 0; i <= size + 1; i++) {   // двускатная крыша
+            int s = size + 1 - i;
+            for (int z = -size - 1; z <= size + 1; z++) {
+                set(level, o.offset(-s, height + 1 + i, z), t.roof);
+                set(level, o.offset(s, height + 1 + i, z), t.roof);
+            }
+            for (int x = -s + 1; x < s; x++) {
+                set(level, o.offset(x, height + 1 + i, -size), t.wall);
+                set(level, o.offset(x, height + 1 + i, size), t.wall);
+            }
+        }
+        set(level, o.offset(-door * (size - 1), 1, -size + 1), Blocks.CRAFTING_TABLE);
+        set(level, o.offset(-door * (size - 1), 1, 0), Blocks.BARREL);
+        set(level, o.offset(0, 1, -size + 1), Blocks.BOOKSHELF);
+        set(level, o.offset(-door * (size - 1), 2, -size + 1), Blocks.LANTERN);
+        set(level, o.offset(door * (size + 1), 3, 2), Blocks.LANTERN);
+        set(level, o.offset(door * (size + 1), 4, 2), t.pillar);
+        set(level, o.offset(0, 0, 0), Blocks.RED_WOOL);
+    }
+
+    /** Открытая лавка с вывеской и обстановкой по ремеслу. */
+    private static void shop(ServerLevel level, BlockPos o, int front, Theme t, String kind) {
+        Block sign = switch (kind) {
+            case "smithy" -> Blocks.BLACK_WOOL;
+            case "weapons" -> Blocks.RED_WOOL;
+            case "alchemy" -> Blocks.GREEN_WOOL;
+            case "magic" -> Blocks.PURPLE_WOOL;
+            default -> Blocks.YELLOW_WOOL;
+        };
+        for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) {
+            set(level, o.offset(x, 0, z), Blocks.STONE_BRICKS);
+            boolean back = x == -front * 5, side = Math.abs(z) == 5;
+            if (back || side) for (int y = 1; y <= 5; y++) {
+                set(level, o.offset(x, y, z), (Math.abs(x) == 5 && side) ? t.pillar : y == 3 && (x + z) % 3 == 0 ? Blocks.GLASS : t.wall);
+            }
+            set(level, o.offset(x, 6, z), t.roof);
+            if (Math.abs(x) <= 3 && Math.abs(z) <= 3) set(level, o.offset(x, 7, z), t.roof);
+        }
+        for (int z : new int[]{-5, 5}) for (int y = 1; y <= 5; y++) set(level, o.offset(front * 5, y, z), t.pillar);
+        for (int z = -3; z <= 3; z++) set(level, o.offset(front * 5, 5, z), sign);
+        for (int z = -3; z <= 3; z++) if (z != 0) set(level, o.offset(front * 2, 1, z), Blocks.DARK_OAK_PLANKS);
+        set(level, o.offset(0, 5, -3), Blocks.GLOWSTONE);
+        set(level, o.offset(0, 5, 3), Blocks.GLOWSTONE);
+        BlockPos b = o.offset(-front * 3, 1, 0);
+        switch (kind) {
+            case "smithy" -> {
+                Build.box(level, o, -front * 4, 1, -4, -front * 4, 1, -3, Blocks.MAGMA_BLOCK);
+                set(level, b.offset(0, 0, -2), Blocks.BLAST_FURNACE);
+                set(level, b, Blocks.SMITHING_TABLE);
+                set(level, b.offset(0, 0, 2), Blocks.ANVIL);
+                set(level, b.offset(0, 0, 3), Blocks.GRINDSTONE);
+                Build.box(level, o, -front * 4, 2, 2, -front * 4, 3, 4, Blocks.IRON_BARS);
+                for (int y = 1; y <= 10; y++) set(level, o.offset(-front * 6, y, -3), Blocks.BRICKS);
+            }
+            case "weapons" -> {
+                for (int z = -4; z <= 4; z += 2) { set(level, o.offset(-front * 4, 1, z), Blocks.BARREL); set(level, o.offset(-front * 4, 3, z), Blocks.IRON_BARS); }
+                set(level, o.offset(0, 1, -4), Blocks.TARGET);
+                set(level, o.offset(0, 1, 4), Blocks.FLETCHING_TABLE);
+            }
+            case "alchemy" -> {
+                for (int z = -3; z <= 3; z += 3) set(level, o.offset(-front * 3, 1, z), Blocks.BREWING_STAND);
+                set(level, o.offset(-front * 4, 1, -4), Blocks.CAULDRON);
+                set(level, o.offset(-front * 4, 1, 4), Blocks.CAULDRON);
+                for (int z = -4; z <= 4; z++) set(level, o.offset(-front * 4, 3, z), z % 2 == 0 ? Blocks.LIME_STAINED_GLASS : Blocks.PINK_STAINED_GLASS);
+            }
+            case "magic" -> {
+                for (int z = -4; z <= 4; z++) for (int y = 1; y <= 3; y++) set(level, o.offset(-front * 4, y, z), Blocks.BOOKSHELF);
+                set(level, o.offset(-front * 2, 1, -3), Blocks.ENCHANTING_TABLE);
+                set(level, o.offset(front, 1, 3), Familiars.circle);
+                set(level, o.offset(-front * 3, 1, 3), Blocks.AMETHYST_BLOCK);
+            }
+            default -> {
+                for (int z : new int[]{-3, 0, 3}) {
+                    set(level, o.offset(front * 4, 1, z), Blocks.SPRUCE_FENCE);
+                    set(level, o.offset(front * 4, 2, z), Blocks.SPRUCE_PRESSURE_PLATE);
+                }
+                for (int z = -4; z <= 4; z += 2) set(level, o.offset(-front * 4, 1, z), Blocks.BARREL);
+            }
+        }
+    }
+
+    /** Замок в северной части столицы: стены, башни, тронный зал. */
+    private static void castle(ServerLevel level, BlockPos o, Theme t) {
+        BlockPos c = o.offset(0, 0, -40);
+        for (int x = -16; x <= 16; x++) for (int z = -13; z <= 13; z++) {
+            set(level, c.offset(x, 0, z), Math.abs(x) <= 2 ? Blocks.RED_WOOL : Blocks.POLISHED_ANDESITE);
+            boolean edge = Math.abs(x) == 16 || Math.abs(z) == 13;
+            if (edge) for (int y = 1; y <= 12; y++) {
+                boolean door = z == 13 && Math.abs(x) <= 2 && y <= 5;
+                if (!door) set(level, c.offset(x, y, z), y >= 4 && y <= 8 && (x + z) % 5 == 0 ? Blocks.GLASS : t.wall);
+            }
+            set(level, c.offset(x, 13, z), t.roof);
+            if (edge && (x + z) % 2 == 0) set(level, c.offset(x, 14, z), t.wall);
+        }
+        for (int sx : new int[]{-16, 16}) for (int sz : new int[]{-13, 13}) Build.tower(level, c.offset(sx, 0, sz), 3, 19, t.wall, t.roof);
+        Build.tower(level, c.offset(0, 13, -6), 4, 9, t.wall, t.roof);
+        for (int x : new int[]{-8, 8}) for (int z = -8; z <= 8; z += 8) {
+            for (int y = 1; y <= 12; y++) set(level, c.offset(x, y, z), t.pillar);
+            set(level, c.offset(x + (x > 0 ? -1 : 1), 5, z), t.lamp);
+        }
+        for (int i = 0; i < 6; i++) set(level, c.offset(-10 + i * 4, 12, 0), t.lamp);
+        // помост и трон
+        Build.box(level, c, -5, 1, -12, 5, 1, -8, t.pillar);
+        for (int y = 2; y <= 5; y++) set(level, c.offset(0, y, -12), Blocks.GOLD_BLOCK);
+        set(level, c.offset(-1, 2, -12), Blocks.GOLD_BLOCK);
+        set(level, c.offset(1, 2, -12), Blocks.GOLD_BLOCK);
+        Build.box(level, c, -5, 3, -12, -5, 9, -12, Blocks.RED_WOOL);
+        Build.box(level, c, 5, 3, -12, 5, 9, -12, Blocks.RED_WOOL);
     }
 
     private static void jailCell(ServerLevel level, BlockPos j, int s, Theme t) {
@@ -95,43 +306,10 @@ class Cities {
         set(level, j.offset(0, 4, 0), t.lamp);
     }
 
-    /** Трон правителя на помосте у западной стены. */
-    private static void throne(ServerLevel level, BlockPos c, Theme t) {
-        for (int x = -2; x <= 2; x++) for (int z = -3; z <= 3; z++) {
-            set(level, c.offset(x, 1, z), t.wall);
-            set(level, c.offset(x, 7, z), t.roof);
-        }
-        for (int x : new int[]{-2, 2}) for (int z : new int[]{-3, 3})
-            for (int y = 2; y <= 6; y++) set(level, c.offset(x, y, z), t.pillar);
-        for (int y = 2; y <= 4; y++) set(level, c.offset(-2, y, 0), Blocks.GOLD_BLOCK);
-        set(level, c.offset(-2, 2, -1), t.pillar);
-        set(level, c.offset(-2, 2, 1), t.pillar);
-        set(level, c.offset(0, 7, 0), t.lamp);
-        for (int z = -1; z <= 1; z++) set(level, c.offset(3, 1, z), Blocks.RED_WOOL);
-    }
-
-    private static void house(ServerLevel level, BlockPos o, int doorX, Theme t) {
-        for (int x = -3; x <= 3; x++) {
-            for (int z = -3; z <= 3; z++) {
-                boolean corner = Math.abs(x) == 3 && Math.abs(z) == 3;
-                boolean edge = Math.abs(x) == 3 || Math.abs(z) == 3;
-                for (int y = 1; y <= 4; y++) {
-                    if (!edge) continue;
-                    Block b = corner ? t.pillar : (y == 2 && (x == 0 || z == 0)) ? Blocks.GLASS : t.wall;
-                    if (x == doorX && Math.abs(z) <= 1 && y <= 3) b = Blocks.AIR;
-                    set(level, o.offset(x, y, z), b);
-                }
-                set(level, o.offset(x, 5, z), t.roof);
-                if (Math.abs(x) <= 2 && Math.abs(z) <= 2) set(level, o.offset(x, 6, z), t.roof);
-            }
-        }
-        set(level, o.offset(0, 5, 0), t.lamp);
-    }
-
     private static void set(ServerLevel level, BlockPos pos, Block block) {
         BlockState state = block.defaultBlockState();
         if (block == Blocks.IRON_BARS) state = Block.updateFromNeighbourShapes(state, level, pos);
-        if (block == Blocks.FLOWERING_AZALEA_LEAVES) state = state.setValue(LeavesBlock.PERSISTENT, true);
+        if (state.hasProperty(LeavesBlock.PERSISTENT)) state = state.setValue(LeavesBlock.PERSISTENT, true);
         level.setBlock(pos, state, 3);
     }
 
@@ -198,11 +376,9 @@ class Cities {
         Random random = new Random();
         String home = capital ? race.city : race.village;
 
-        // жители: столица - все шесть обликов, поселение - четыре
-        int citizens = capital ? 6 : 4;
-        int[] looks = capital ? new int[]{0, 3, 1, 4, 2, 5} : new int[]{0, 3, 1 + random.nextInt(2), 4 + random.nextInt(2)};
+        int citizens = capital ? 18 : 8;
         for (int i = 0; i < citizens; i++) {
-            int look = looks[i];
+            int look = new int[]{0, 3, 1, 4, 2, 5}[i % 6];
             boolean female = look < 3;
             String persona = (female ? "Ты взрослая женщина. " : "Ты взрослый мужчина. ") + "Живёшь здесь: " + home
                     + ". Занятие: " + jobs[random.nextInt(jobs.length)] + ". Нрав: " + moods[random.nextInt(moods.length)]
@@ -210,21 +386,46 @@ class Cities {
                     + (look == 1 || look == 3 ? " На лице шрам, у него есть своя история." : "")
                     + (look == 5 ? " На одном глазу повязка." : "");
             String name = race.names.get((female ? look * 2 : (look - 3) * 2 + 1) % race.names.size());
-            spawn(level, o.offset((i % 3) * 3 - 3, 1, 2 + (i / 3) * 3), id, race, look, name, persona, 14);
+            // расставляем по улицам и площади
+            int step = 4 + i / 4 * (capital ? 8 : 6);
+            BlockPos at = switch (i % 4) {
+                case 0 -> o.offset(random.nextInt(3) - 1, 1, step);
+                case 1 -> o.offset(step, 1, random.nextInt(3) - 1);
+                case 2 -> o.offset(-step, 1, random.nextInt(3) - 1);
+                default -> o.offset(random.nextInt(9) - 4, 1, random.nextInt(9) - 4);
+            };
+            spawn(level, at, id, race, look, name, persona, 14);
         }
-        for (int i = 0; i < (capital ? 3 : 1); i++) {
-            spawn(level, o.offset(i * 3 - 3, 1, capital ? 11 : 9), id, race, 6, "Стражник " + race.names.get(i * 2 + 1),
-                    "Ты взрослый мужчина, стражник: " + home + ". Строгий и верный долгу.", 16);
+        int[][] posts = capital
+                ? new int[][]{{-3, 56}, {3, 56}, {-3, -56}, {3, -56}, {56, -3}, {56, 3}, {-56, -3}, {-56, 3},
+                        {-4, -25}, {4, -25}, {-9, -44}, {9, -44}, {-31, -34}, {12, 12}}
+                : new int[][]{{-3, 28}, {3, 28}, {28, 3}, {-28, -3}};
+        for (int i = 0; i < posts.length; i++) {
+            spawn(level, o.offset(posts[i][0], 1, posts[i][1]), id, race, 6, "Стражник " + race.names.get((i * 2 + 1) % race.names.size()),
+                    "Ты взрослый мужчина, стражник: " + home + ". Строгий и верный долгу.", 8);
         }
+        // хозяева лавок
         if (capital) {
-            spawn(level, o.offset(-12, 2, 0), id, race, 7, race.ruler,
-                    "Ты правитель своего народа (" + race.ruler + "), сидишь на троне: " + race.city
-                            + ". Поселение " + race.village + " тоже под твоей властью. Держишься властно, можешь давать важные поручения.", 2);
+            keeper(level, o.offset(-19, 1, 10), id, race, 3, "Кузнец ", "smith");
+            keeper(level, o.offset(19, 1, 10), id, race, 4, "Оружейник ", "weaponsmith");
+            keeper(level, o.offset(-19, 1, -10), id, race, 0, "Алхимик ", "alchemist");
+            keeper(level, o.offset(19, 1, -10), id, race, 2, "Чародейка ", "magic");
+            keeper(level, o.offset(-10, 1, 20), id, race, 1, "Трактирщица ", "innkeeper");
+            spawn(level, o.offset(0, 2, -50), id, race, 7, race.ruler,
+                    "Ты правитель своего народа (" + race.ruler + "), сидишь на троне в замке: " + race.city
+                            + ". Поселение " + race.village + " тоже под твоей властью. Нанимаешь стражу и принимаешь на службу за жалованье.", 3);
         } else {
-            spawn(level, o.offset(0, 1, -2), id, race, 5, "Староста " + race.names.get(5),
+            keeper(level, o.offset(-9, 1, 9), id, race, 3, "Кузнец ", "smith");
+            keeper(level, o.offset(9, 1, 9), id, race, 0, "Алхимик ", "alchemist");
+            spawn(level, o.offset(0, 1, -9), id, race, 5, "Староста " + race.names.get(5),
                     "Ты взрослый мужчина, староста поселения " + race.village + ". Подчиняешься правителю: " + race.ruler
                             + ". Знаешь все местные дела и даёшь поручения.", 4);
         }
+    }
+
+    private static void keeper(ServerLevel level, BlockPos pos, String id, Config.Race race, int look, String title, String role) {
+        DndNpc npc = Build.person(level, pos, id, look, title + race.names.get(look % race.names.size()), role, 2);
+        if (npc != null) npc.persona += " Живёшь и работаешь здесь: " + race.city + ".";
     }
 
     private static void spawn(ServerLevel level, BlockPos pos, String id, Config.Race race, int look,

@@ -19,15 +19,32 @@ import java.util.Map;
 public class DndClient {
     static final Map<String, ModelLayerLocation> LAYERS = new HashMap<>();
 
+    static final Map<String, ModelLayerLocation> BEAST_LAYERS = new HashMap<>();
+    static final Map<String, JsonObject> BEASTS = new HashMap<>();
+
     public DndClient(IEventBus modBus) {
         modBus.addListener(DndClient::layers);
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
             event.registerEntityRenderer(DndMod.NPC, NpcRenderer::new);
             event.registerEntityRenderer(Wagon.TYPE, WagonRenderer::new);
+            event.registerEntityRenderer(Familiars.BEAST, BeastRenderer::new);
         });
     }
 
     private static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        try (Reader reader = new InputStreamReader(
+                DndClient.class.getResourceAsStream("/assets/dndmod/beasts.json"), StandardCharsets.UTF_8)) {
+            JsonObject beasts = JsonParser.parseReader(reader).getAsJsonObject();
+            for (String key : beasts.keySet()) {
+                ModelLayerLocation layer = new ModelLayerLocation(DndMod.id("beast_" + key), "main");
+                JsonObject spec = beasts.getAsJsonObject(key);
+                event.registerLayerDefinition(layer, () -> BeastModel.createLayer(spec));
+                BEAST_LAYERS.put(key, layer);
+                BEASTS.put(key, spec);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Не прочитал beasts.json", e);
+        }
         event.registerLayerDefinition(WagonRenderer.LAYER, WagonRenderer::createLayer);
         try (Reader reader = new InputStreamReader(
                 DndClient.class.getResourceAsStream("/assets/dndmod/models.json"), StandardCharsets.UTF_8)) {
