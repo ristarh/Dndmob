@@ -25,6 +25,7 @@ class Cities {
 
     private static Theme theme(String id) {
         return switch (id) {
+            case "human" -> new Theme(Blocks.QUARTZ_BRICKS, Blocks.COBBLESTONE, Blocks.DARK_PRISMARINE, Blocks.STRIPPED_SPRUCE_LOG, Blocks.SEA_LANTERN);
             case "elf" -> new Theme(Blocks.BIRCH_PLANKS, Blocks.MOSS_BLOCK, Blocks.FLOWERING_AZALEA_LEAVES, Blocks.BIRCH_LOG, Blocks.PEARLESCENT_FROGLIGHT);
             case "highelf" -> new Theme(Blocks.QUARTZ_BRICKS, Blocks.SMOOTH_QUARTZ, Blocks.PRISMARINE_BRICKS, Blocks.QUARTZ_PILLAR, Blocks.SEA_LANTERN);
             case "snowelf" -> new Theme(Blocks.PACKED_ICE, Blocks.SNOW_BLOCK, Blocks.BLUE_ICE, Blocks.STRIPPED_SPRUCE_LOG, Blocks.SEA_LANTERN);
@@ -86,7 +87,8 @@ class Cities {
         // фонари вдоль улиц
         for (int d = 14; d < r - 3; d += 9) {
             for (int side : new int[]{-3, 3}) {
-                lampPost(level, o.offset(side, 0, d), t); lampPost(level, o.offset(side, 0, -d), t);
+                lampPost(level, o.offset(side, 0, d), t);
+                if (!capital || d < 24 || d > 55) lampPost(level, o.offset(side, 0, -d), t);   // не внутри замка
                 lampPost(level, o.offset(d, 0, side), t); lampPost(level, o.offset(-d, 0, side), t);
             }
         }
