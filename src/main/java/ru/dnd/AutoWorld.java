@@ -78,7 +78,7 @@ class AutoWorld {
                     DndMod.instance.state.cities.forEach((key, city) -> c.getSource().sendSuccess(
                             () -> Component.literal(key + ": x " + city.x + ", z " + city.z), false));
                     return 1;
-                        })));
+                        }))));
     }
 
     private static void remember(String kind, BlockPos pos) {
