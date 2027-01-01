@@ -1,0 +1,1 @@
+{"variants": {"facing=north": {"model": "dndmod:block/sarcophagus_sun", "y": 0}, "facing=east": {"model": "dndmod:block/sarcophagus_sun", "y": 90}, "facing=south": {"model": "dndmod:block/sarcophagus_sun", "y": 180}, "facing=west": {"model": "dndmod:block/sarcophagus_sun", "y": 270}}}

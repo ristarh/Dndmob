@@ -272,6 +272,7 @@ public class DndNpc extends PathfinderMob {
         if (!level().isClientSide() && !owner.isEmpty() && isAlive() && mood() == CALM) follow();
         if (!level().isClientSide() && isAlive()) {
             live();
+            if (role.startsWith("goddess:") && !owner.isEmpty()) Goddess.act(this);
             if (casting() > 0) entityData.set(CASTING, casting() - 1);
             ParticleOptions aura = aura();
             if (aura != null && tickCount % 12 == 0) {

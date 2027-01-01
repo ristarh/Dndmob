@@ -119,23 +119,29 @@ public class Shots {
                 "gamerule doMobSpawning false", "time set 4000", "weather clear", "gamerule sendCommandFeedback false"}) {
             command(5, 0, 0, rule);
         }
-        // великая столица людей: origin = (0, -61, 239)
-        camera(20, 0, 60, 500, 180, 32);
-        command(100, 0, 0, "dnd city human");
+        // катакомбы: вход (0, -61, 0), центр в (0, -61, -102)
+        camera(20, 0.5, -20, 20, 180, 35);
+        command(100, 0, 0, "dnd catacombs");
         steps.add(new Step(100, () -> {
-            if (Metropolis.busy()) index--;          // ждём конца стройки
+            if (Catacombs.busy()) index--;
         }));
-        command(100, 0, 0, "kill @e[type=minecraft:slime]");
-        shot(mc, 900, "1_kingdom");
-        camera(5, 0.5, -15, 310, 180, -8);          // дворец
-        shot(mc, 300, "2_palace");
-        camera(5, 60, -25, 470, 150, 28);            // китайский квартал
-        shot(mc, 300, "3_china");
-        camera(5, -170, -20, 420, -130, 24);         // стены и канал
-        shot(mc, 300, "4_districts");
-        camera(5, -800, -15, 215, 180, 25);
-        command(100, -800, 0, "dnd city kitsune");
-        shot(mc, 500, "5_kitsune");
+        command(40, 0, 0, "effect give @a minecraft:night_vision infinite 0 true");
+        command(5, 0, 0, "kill @e[type=minecraft:slime]");
+        camera(5, 0.5, -55, -91.5, 180, 12);          // центральное святилище с боссом
+        shot(mc, 300, "1_boss");
+        command(5, 0, 0, "kill @e[tag=dnd_crypt_boss]");
+        camera(5, 2.5, -57.5, -107.5, 150, 18);       // саркофаг богини
+        shot(mc, 300, "2_sarcophagus");
+        command(5, 0, 0, "execute positioned 0.5 -60 -103 run dnd goddess sun");
+        camera(5, 0.5, -57.5, -99, 180, 8);
+        shot(mc, 100, "3_goddess");
+        camera(5, -41.5, -58, -57.5, -90, 10);        // коридор лабиринта
+        shot(mc, 200, "4_corridor");
+        command(5, 0, 0, "fill -94 -53 -196 94 -53 -103 minecraft:air");
+        command(5, 0, 0, "fill -94 -53 -102 94 -53 -9 minecraft:air");
+        command(5, 0, 0, "fill -94 -48 -116 94 -48 -89 minecraft:air");
+        camera(20, 0.5, 70, 20, 180, 52);             // лабиринт без крыши
+        shot(mc, 600, "5_maze");
         steps.add(new Step(5, () -> {
             net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
             var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));

@@ -47,6 +47,7 @@ class AutoWorld {
                     spawn.getZ() + (int) (Math.sin(angle) * 480), 0));
         }
         jobs.add(new Job("dnd forest", spawn.getX() + 20, spawn.getZ() + 210, Forest.RADIUS + 5));
+        jobs.add(new Job("dnd catacombs", spawn.getX() - 520, spawn.getZ() + 520, 0));
         // логова боссов: чем выше ранг, тем дальше
         int n = 0;
         for (BeastKind kind : BeastKind.values()) {

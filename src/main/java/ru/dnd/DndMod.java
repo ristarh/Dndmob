@@ -206,6 +206,7 @@ public class DndMod {
         Familiars.register();
         Shops.register();
         Forest.register();
+        Catacombs.register();
 
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); Familiars.reset(); });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> state.save(event.getServer()));
@@ -270,6 +271,7 @@ public class DndMod {
 
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
             Metropolis.tick(event.getServer());
+            Catacombs.tick(event.getServer());
             tick(event.getServer());
         });
 

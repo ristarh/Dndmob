@@ -32,6 +32,9 @@ class Royal {
     static final String[] WEAPONS = {"wall_swords", "wall_axes", "wall_spears", "wall_bow", "wall_shield"};
     static final Block[] weapons = new Block[WEAPONS.length];
 
+    static final String[] SARCOPHAGI = {"stone", "silver", "gold", "aqua", "fortune", "war", "moon", "sun"};
+    static final Block[] sarcophagi = new Block[SARCOPHAGI.length];
+
     /** Блок, повёрнутый лицом в одну из четырёх сторон. */
     static class Facing extends Block {
         static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -80,6 +83,12 @@ class Royal {
             int n = i;
             event.register(Registries.BLOCK, DndMod.id(WEAPONS[n]), () -> weapons[n] = new Facing(true));
             event.register(Registries.ITEM, DndMod.id(WEAPONS[n]), () -> new BlockItem(weapons[n], new Item.Properties()));
+        }
+        for (int i = 0; i < SARCOPHAGI.length; i++) {
+            int n = i;
+            String id = "sarcophagus_" + SARCOPHAGI[n];
+            event.register(Registries.BLOCK, DndMod.id(id), () -> sarcophagi[n] = new Sarcophagus(n));
+            event.register(Registries.ITEM, DndMod.id(id), () -> new BlockItem(sarcophagi[n], new Item.Properties()));
         }
         event.register(Registries.CREATIVE_MODE_TAB, DndMod.id("tab"), () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.dndmod"))
