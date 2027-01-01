@@ -1,6 +1,7 @@
 package ru.dnd;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -108,6 +109,45 @@ public class DndNpc extends PathfinderMob {
             teleportTo(player.getX(), player.getY(), player.getZ());
         } else if (distanceToSqr(player) > 16) {
             getNavigation().moveTo(player, 1.2);
+        }
+    }
+
+    private long greeted;
+
+    /** Обычная жизнь: здороваются, болтают, колдуют для себя, ночью идут домой. */
+    private void live() {
+        if (tickCount % 40 != 0 || mood() != CALM || getTarget() != null || !owner.isEmpty()) return;
+        long now = level().getGameTime();
+        Player player = level().getNearestPlayer(this, 5);
+        if (player instanceof ServerPlayer sp && !sp.isSpectator() && now - greeted > 1200 && hasLineOfSight(sp)) {
+            greeted = now;
+            getLookControl().setLookAt(sp, 30, 30);
+            String[] words = isGuard() ? new String[]{"Проходи, не задерживайся.", "Без глупостей в городе.", "Доброй службы, путник."}
+                    : look() == 7 ? new String[]{"Подойди ближе, странник.", "Королевство помнит своих героев."}
+                    : look() == 5 ? new String[]{"Чувствую в тебе ману...", "Осторожнее, я тренирую заклинание."}
+                    : new String[]{"Добрый день!", "Слышал? В подземельях опять шумят.", "Заглядывай в гильдию, там платят.",
+                            "Говорят, на севере видели дракона.", "Свежий хлеб, бери пока горячий!"};
+            sp.displayClientMessage(Component.literal(getName().getString() + ": " + words[random.nextInt(words.length)])
+                    .withStyle(ChatFormatting.YELLOW), true);
+            swing(InteractionHand.MAIN_HAND);
+            return;
+        }
+        if (look() == 5 && random.nextInt(8) == 0) {
+            cast(Spell.byRace(race()));       // тренируется, никого не задевая
+            return;
+        }
+        ServerLevel server = (ServerLevel) level();
+        boolean night = server.getDayTime() % 24000 > 13000;
+        if (night && !isGuard() && hasRestriction()) {
+            BlockPos home = getRestrictCenter();
+            if (blockPosition().distSqr(home) > 4) getNavigation().moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0.6);
+        } else if (random.nextInt(6) == 0) {
+            var others = server.getEntitiesOfClass(DndNpc.class, getBoundingBox().inflate(3), n -> n != this && n.mood() == CALM);
+            if (others.isEmpty()) return;
+            DndNpc other = others.get(0);
+            getLookControl().setLookAt(other, 30, 30);
+            other.getLookControl().setLookAt(this, 30, 30);
+            server.sendParticles(ParticleTypes.NOTE, getX(), getY() + getBbHeight() + 0.4, getZ(), 1, 0.1, 0, 0.1, 0);
         }
     }
 
@@ -231,6 +271,7 @@ public class DndNpc extends PathfinderMob {
         super.aiStep();
         if (!level().isClientSide() && !owner.isEmpty() && isAlive() && mood() == CALM) follow();
         if (!level().isClientSide() && isAlive()) {
+            live();
             if (casting() > 0) entityData.set(CASTING, casting() - 1);
             ParticleOptions aura = aura();
             if (aura != null && tickCount % 12 == 0) {

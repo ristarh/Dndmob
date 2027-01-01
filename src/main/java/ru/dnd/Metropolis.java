@@ -115,13 +115,10 @@ class Metropolis {
 
     private static void house(ServerLevel level, BlockPos c, int i, int j) {
         int hash = Math.floorMod(i * 73 + j * 151, 997);
-        Block[] walls = {Blocks.CALCITE, Blocks.WHITE_TERRACOTTA, Blocks.SMOOTH_SANDSTONE, Blocks.BIRCH_PLANKS, Blocks.WHITE_CONCRETE};
-        Block[] beams = {Blocks.STRIPPED_SPRUCE_LOG, Blocks.DARK_OAK_LOG, Blocks.SPRUCE_LOG, Blocks.STRIPPED_OAK_LOG};
-        // крыши меняются по районам, как в аниме-городах
-        int district = (i < 0 ? 0 : 1) + (j < 0 ? 0 : 2);
-        int roof = Math.max(Math.abs(i), Math.abs(j)) < 12 ? new int[]{1, 4, 1, 4}[district] : new int[]{0, 2, 3, 5}[district];
-        if (hash % 9 == 0) roof = hash % Decor.ROOFS.length;
-        Decor.house(level, c, i < 0 ? 1 : -1, walls[hash % walls.length], beams[hash / 7 % beams.length], Decor.ROOFS[roof]);
+        // шесть кварталов по кругу, изредка среди них чужой стиль
+        int style = (int) ((Math.atan2(j, i) + Math.PI) / (Math.PI * 2) * Homes.STYLES) % Homes.STYLES;
+        if (hash % 7 == 0) style = hash / 7 % Homes.STYLES;
+        Homes.build(level, c, i < 0 ? 1 : -1, style, c.asLong());
         if (hash % 11 != 0) return;
         Config.Race human = DndMod.instance.config.races.get("human");
         int look = hash / 11 % 6;

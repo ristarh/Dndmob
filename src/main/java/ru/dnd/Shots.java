@@ -129,12 +129,17 @@ public class Shots {
         shot(mc, 900, "1_kingdom");
         camera(5, 150, -30, 420, 140, 28);
         shot(mc, 300, "2_district");
-        camera(5, 102.5, -59, 257, 180, 12);         // улица между домами
-        shot(mc, 200, "3_street");
-        camera(5, 109.6, -60, 262, -40, 5);          // первый этаж
-        shot(mc, 200, "4_inside");
-        camera(5, 108.5, -56, 264.6, 180, 8);        // спальня
-        shot(mc, 100, "5_upstairs");
+        camera(5, 150, -38, 300, 140, 32);
+        shot(mc, 200, "3_houses_a");
+        camera(5, -120, -38, 200, 45, 32);
+        shot(mc, 300, "4_houses_b");
+        camera(5, -100, -38, 370, -140, 32);
+        shot(mc, 300, "5_houses_c");
+        camera(5, 102.5, -59, 257, 180, 8);          // улица
+        shot(mc, 200, "6_street");
+        command(5, 0, 0, "summon minecraft:marker 0 0 0");
+        camera(5, 96.5, -60, 263.5, -90, 12);        // внутри дома
+        shot(mc, 200, "7_inside");
         steps.add(new Step(5, () -> {
             net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
             var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));
