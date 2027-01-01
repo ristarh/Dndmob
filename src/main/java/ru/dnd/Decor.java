@@ -146,7 +146,40 @@ class Decor {
         box(level, o, -3, 8, -3, 3, 8, 3, Blocks.SPRUCE_PLANKS);
         hanging(level, o.offset(0, 7, 0));
         gable(level, o, 3, 3, 8, roof, wall);
+        furnish(level, o, door, roof);
         join(level, o, 4, 8, 4);
+    }
+
+    /** Оружие на стенах, ремесленный угол, свечи, цветы и дымоход. Набор зависит от места дома. */
+    private static void furnish(ServerLevel level, BlockPos o, int door, Roof roof) {
+        int h = Math.floorMod(o.getX() * 31 + o.getZ() * 17, 1009), back = -door;
+        Block[] w = Royal.weapons;
+        // стены: первый этаж
+        Royal.place(level, o.offset(0, 2, 2), w[h % 5], Direction.NORTH);
+        Royal.place(level, o.offset(-1, 3, 2), w[(h + 1) % 5], Direction.NORTH);
+        Royal.place(level, o.offset(1, 3, 2), w[(h + 2) % 5], Direction.NORTH);
+        Royal.place(level, o.offset(0, 3, -2), h % 3 == 0 ? Royal.emblem : w[(h + 3) % 5], Direction.SOUTH);
+        // спальня
+        Royal.place(level, o.offset(0, 6, -2), w[(h + 4) % 5], Direction.SOUTH);
+        Royal.place(level, o.offset(0, 6, 2), w[(h + 2) % 5], Direction.NORTH);
+        Royal.place(level, o.offset(-1, 7, 2), Royal.banner, Direction.NORTH);
+        Royal.place(level, o.offset(1, 7, 2), h % 2 == 0 ? Royal.dragonEmblem : Royal.treeEmblem, Direction.NORTH);
+        // ремесло хозяина
+        Block[] craft = {Blocks.ANVIL, Blocks.BREWING_STAND, Blocks.LOOM, Blocks.LECTERN, Blocks.GRINDSTONE,
+                Blocks.CARTOGRAPHY_TABLE, Blocks.FLETCHING_TABLE, Blocks.STONECUTTER};
+        set(level, o.offset(door * 2, 1, 2), craft[h % craft.length]);
+        set(level, o.offset(door * 2, 5, 1), Blocks.BARREL);
+        set(level, o.offset(door * 2, 6, 1), Blocks.CANDLE);
+        set(level, o.offset(door * 2, 5, -1), Blocks.BOOKSHELF);
+        set(level, o.offset(door * 2, 6, -1), h % 2 == 0 ? Blocks.POTTED_BLUE_ORCHID : Blocks.POTTED_ALLIUM);
+        set(level, o.offset(0, 6, 1), Blocks.AIR);
+        set(level, o.offset(back, 2, -2), Blocks.FLOWER_POT);
+        set(level, o.offset(0, 2, -2), Blocks.AIR);
+        set(level, o.offset(-1, 5, 2), roof.carpet);
+        set(level, o.offset(1, 5, 2), Blocks.COMPOSTER);
+        // дымоход над очагом
+        for (int y = 9; y <= 12; y++) set(level, o.offset(back * 2, y, 0), Blocks.BRICKS);
+        set(level, o.offset(back * 2, 13, 0), Blocks.CAMPFIRE);
     }
 
     /** Коробка большого здания с окнами-витражами, двойной дверью и крышей. Фасад смотрит на door (по x). */
@@ -335,6 +368,10 @@ class Decor {
         for (int x : new int[]{-5, 5}) for (int z : new int[]{-5, 3, 9}) chandelier(level, c.offset(x, 13, z), 4);
         for (int x = -2; x <= 2; x++) box(level, c, x, 3, 13, x, 5, 13, Blocks.STRIPPED_DARK_OAK_LOG);
         for (int x = -2; x <= 2; x++) door(level, c.offset(x, 1, 13), Blocks.DARK_OAK_DOOR, Direction.NORTH, x % 2 == 0);
+        for (int z = -8; z <= 8; z += 4) {
+            Royal.place(level, c.offset(-15, 3, z + 1), Royal.weapons[Math.floorMod(z, 5)], Direction.EAST);
+            Royal.place(level, c.offset(15, 3, z + 1), Royal.weapons[Math.floorMod(z + 2, 5)], Direction.WEST);
+        }
         join(level, c, 15, 12, 13);
     }
 }

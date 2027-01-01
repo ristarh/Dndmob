@@ -44,7 +44,7 @@ public class Shots {
             if (!(mc.screen instanceof TitleScreen) || mc.getOverlay() != null) return;
             started = true;
             mc.options.pauseOnLostFocus = false;
-            mc.options.renderDistance().set(12);
+            mc.options.renderDistance().set(32);
             mc.options.simulationDistance().set(8);
             DndMod.instance.config.autoBuild = false;
             plan(mc);
@@ -119,23 +119,22 @@ public class Shots {
                 "gamerule doMobSpawning false", "time set 4000", "weather clear", "gamerule sendCommandFeedback false"}) {
             command(5, 0, 0, rule);
         }
-        // столица людей: origin = (0, -61, 89)
-        camera(20, 0, -5, 205, 180, 34);
+        // великая столица людей: origin = (0, -61, 239)
+        camera(20, 0, 60, 500, 180, 32);
         command(100, 0, 0, "dnd city human");
+        steps.add(new Step(100, () -> {
+            if (Metropolis.busy()) index--;          // ждём конца стройки
+        }));
         command(100, 0, 0, "kill @e[type=minecraft:slime]");
-        shot(mc, 600, "1_city");
-        camera(5, 3.5, -55, 122, 176, 4);
-        shot(mc, 200, "2_street");
-        camera(5, 0.5, -57, 61, 180, 8);      // тронный зал
-        shot(mc, 200, "3_throne");
-        camera(5, 0.5, -58.5, 44, 180, 6);    // трон вблизи
-        command(10, 0, 0, "execute positioned 0.5 -59 39 run tp @e[type=dndmod:npc,distance=..7] ~8 ~ ~4");
-        shot(mc, 100, "4_throne_close");
-        camera(5, 0.5, -53, 89, 180, -2);     // фасад замка с гербами
-        shot(mc, 200, "5_castle");
-        camera(5, 400, -36, 112, 180, 30);    // лес
-        command(100, 400, 0, "dnd forest");
-        shot(mc, 400, "6_forest");
+        shot(mc, 900, "1_kingdom");
+        camera(5, 150, -30, 420, 140, 28);
+        shot(mc, 300, "2_district");
+        camera(5, 102.5, -59, 257, 180, 12);         // улица между домами
+        shot(mc, 200, "3_street");
+        camera(5, 109.6, -60, 262, -40, 5);          // первый этаж
+        shot(mc, 200, "4_inside");
+        camera(5, 108.5, -56, 264.6, 180, 8);        // спальня
+        shot(mc, 100, "5_upstairs");
         steps.add(new Step(5, () -> {
             net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
             var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));

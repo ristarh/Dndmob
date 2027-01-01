@@ -268,7 +268,10 @@ public class DndMod {
             }
         });
 
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> tick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
+            Metropolis.tick(event.getServer());
+            tick(event.getServer());
+        });
 
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> event.getDispatcher().register(
                 Commands.literal("dnd")
@@ -319,12 +322,14 @@ public class DndMod {
             return 0;
         }
         BlockPos here = BlockPos.containing(source.getPosition());
+        boolean great = capital && raceId.equals("human");
+        int radius = great ? Metropolis.R : Cities.radius(capital);
         BlockPos origin = switch (race.place) {
             case "under" -> new BlockPos(here.getX(), -40, here.getZ());
             case "sky" -> new BlockPos(here.getX(), 180, here.getZ());
-            default -> here.offset(0, -1, Cities.radius(capital) + 5);
+            default -> here.offset(0, -1, radius + 5);
         };
-        if (Build.tooClose(origin, Cities.radius(capital))) {
+        if (Build.tooClose(origin, radius)) {
             source.sendFailure(Component.literal("Слишком близко к другой постройке. Отойди подальше."));
             return 0;
         }
@@ -334,8 +339,9 @@ public class DndMod {
         c.x = origin.getX(); c.y = origin.getY(); c.z = origin.getZ();
         c.jailZ = Cities.jailDistance(capital);
         c.jailX = Cities.jailX(capital);
-        c.r = Cities.radius(capital);
+        c.r = radius;
         state.cities.put(key, c);
+        if (great) Metropolis.start(level, origin);
         state.save(source.getServer());
         source.sendSuccess(() -> Component.literal((capital ? race.city : race.village) + ": построено. Перенестись: /dnd tp " + key), false);
         return 1;

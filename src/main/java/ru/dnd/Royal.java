@@ -29,6 +29,8 @@ import static ru.dnd.Build.set;
 /** Трон, гербы, знамёна, цветы и вкладка мода в творческом инвентаре. */
 class Royal {
     static Block throne, emblem, dragonEmblem, treeEmblem, banner;
+    static final String[] WEAPONS = {"wall_swords", "wall_axes", "wall_spears", "wall_bow", "wall_shield"};
+    static final Block[] weapons = new Block[WEAPONS.length];
 
     /** Блок, повёрнутый лицом в одну из четырёх сторон. */
     static class Facing extends Block {
@@ -74,6 +76,11 @@ class Royal {
         event.register(Registries.ITEM, DndMod.id("emblem_dragon"), () -> new BlockItem(dragonEmblem, new Item.Properties()));
         event.register(Registries.ITEM, DndMod.id("emblem_tree"), () -> new BlockItem(treeEmblem, new Item.Properties()));
         event.register(Registries.ITEM, DndMod.id("royal_banner"), () -> new BlockItem(banner, new Item.Properties()));
+        for (int i = 0; i < WEAPONS.length; i++) {
+            int n = i;
+            event.register(Registries.BLOCK, DndMod.id(WEAPONS[n]), () -> weapons[n] = new Facing(true));
+            event.register(Registries.ITEM, DndMod.id(WEAPONS[n]), () -> new BlockItem(weapons[n], new Item.Properties()));
+        }
         event.register(Registries.CREATIVE_MODE_TAB, DndMod.id("tab"), () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.dndmod"))
                 .icon(() -> Magic.book(Spell.FIRE))

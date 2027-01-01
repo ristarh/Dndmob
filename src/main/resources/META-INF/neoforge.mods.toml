@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="dndmod"
-version="16.0.0"
+version="17.0.0"
 displayName="DnD: королевства Астерии"
 
 [[dependencies.dndmod]]

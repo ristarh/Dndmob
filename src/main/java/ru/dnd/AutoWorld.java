@@ -25,13 +25,14 @@ class AutoWorld {
         for (int i = 0; i < races.size(); i++) {
             double angle = Math.PI * 2 * i / races.size();
             // люди ближе всех к спавну, остальные дальше
-            int radius = i == 0 ? 240 : 1000;
+            int radius = i == 0 ? 360 : 1000;
             int x = spawn.getX() + (int) (Math.cos(angle) * radius);
             int z = spawn.getZ() + (int) (Math.sin(angle) * radius);
             String race = races.get(i);
-            jobs.add(new Job("dnd city " + race, x, z, Cities.radius(true) + 5));
-            jobs.add(new Job("dnd village " + race, x + 130, z, Cities.radius(false) + 5));
-            jobs.add(new Job("dnd guild " + race, x, z + 110, 22));
+            boolean great = race.equals("human");
+            jobs.add(new Job("dnd city " + race, x, z, (great ? Metropolis.R : Cities.radius(true)) + 5));
+            jobs.add(new Job("dnd village " + race, x + (great ? 330 : 130), z, Cities.radius(false) + 5));
+            jobs.add(new Job("dnd guild " + race, x, z + (great ? 300 : 110), 22));
         }
         // крепости и подземелья
         String[] forts = {"human", "orc", "goblin", "demon", "dragon", "wolf"};
@@ -56,6 +57,11 @@ class AutoWorld {
                     spawn.getZ() + (int) (Math.sin(angle) * radius), 20));
             n++;
         }
+        // ничего не должно попасть внутрь великой столицы людей
+        Job capital = jobs.stream().filter(j -> j.command.equals("dnd city human")).findFirst().orElse(null);
+        if (capital != null) jobs.replaceAll(j -> j == capital || Math.abs(j.x - capital.x) >= 262
+                || Math.abs(j.z - capital.z) >= 262 ? j
+                : new Job(j.command, j.x, capital.z + (j.z >= capital.z ? 272 : -272), j.offset));
         return jobs;
     }
 

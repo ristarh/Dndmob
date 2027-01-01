@@ -1,0 +1,1 @@
+{"variants": {"facing=north": {"model": "dndmod:block/wall_axes", "y": 0}, "facing=east": {"model": "dndmod:block/wall_axes", "y": 90}, "facing=south": {"model": "dndmod:block/wall_axes", "y": 180}, "facing=west": {"model": "dndmod:block/wall_axes", "y": 270}}}
