@@ -92,6 +92,20 @@ class Cities {
                 lampPost(level, o.offset(d, 0, side), t); lampPost(level, o.offset(-d, 0, side), t);
             }
         }
+        // клумбы вдоль главных улиц и на углах площади
+        for (int d = 13; d < r - 4; d++) {
+            if (d % 9 == 5 || capital && (d == 28 || d == 29)) continue;   // фонари и перекрёстки
+            for (int side : new int[]{-4, 4}) {
+                Royal.flower(level, o.offset(side, 0, d), d / 3 + side);
+                Royal.flower(level, o.offset(d, 0, side), d / 3);
+                Royal.flower(level, o.offset(-d, 0, side), d / 3 + 2);
+                if (!capital || d < 24 || d > 55) Royal.flower(level, o.offset(side, 0, -d), d / 3 + 1);
+            }
+        }
+        for (int x = 8; x <= 11; x++) for (int z : new int[]{-11, 11}) {
+            Royal.flower(level, o.offset(x, 0, z), x);
+            Royal.flower(level, o.offset(-x, 0, z), x + 4);
+        }
         fountain(level, o.offset(7, 0, 7), t);
         fountain(level, o.offset(-7, 0, -7), t);
         for (int[] at : new int[][]{{-10, 10}, {10, -10}, {-10, -10}, {10, 10}}) lampPost(level, o.offset(at[0], 0, at[1]), t);
@@ -286,12 +300,23 @@ class Cities {
         for (int i = 0; i < 6; i++) set(level, c.offset(-10 + i * 4, 12, 0), t.lamp);
         // помост и трон
         Build.box(level, c, -5, 1, -12, 5, 1, -8, t.pillar);
-        for (int y = 2; y <= 5; y++) set(level, c.offset(0, y, -12), Blocks.GOLD_BLOCK);
-        set(level, c.offset(-1, 2, -12), Blocks.GOLD_BLOCK);
-        set(level, c.offset(1, 2, -12), Blocks.GOLD_BLOCK);
         Build.box(level, c, -5, 3, -12, -5, 9, -12, Blocks.RED_WOOL);
         Build.box(level, c, 5, 3, -12, 5, 9, -12, Blocks.RED_WOOL);
         Decor.throneHall(level, c);
+        var south = net.minecraft.core.Direction.SOUTH;
+        Royal.place(level, c.offset(0, 2, -11), Royal.throne, south);
+        Royal.place(level, c.offset(0, 7, -12), Royal.emblem, south);
+        for (int x : new int[]{-3, 3}) Royal.place(level, c.offset(x, 7, -12), Royal.banner, south);
+        // гербы и знамёна на фасаде
+        Royal.place(level, c.offset(0, 9, 14), Royal.emblem, south);
+        for (int x : new int[]{-11, -7, 7, 11}) Royal.place(level, c.offset(x, 9, 14), Royal.banner, south);
+        Royal.place(level, c.offset(-4, 5, 14), Royal.dragonEmblem, south);
+        Royal.place(level, c.offset(4, 5, 14), Royal.treeEmblem, south);
+        // цветы у входа в замок
+        for (int x = 4; x <= 14; x++) {
+            Royal.flower(level, c.offset(x, 0, 15), x);
+            Royal.flower(level, c.offset(-x, 0, 15), x + 3);
+        }
     }
 
     private static void jailCell(ServerLevel level, BlockPos j, int s, Theme t) {

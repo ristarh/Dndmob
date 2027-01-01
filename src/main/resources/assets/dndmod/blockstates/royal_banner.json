@@ -1,0 +1,1 @@
+{"variants": {"facing=north": {"model": "dndmod:block/royal_banner", "y": 0}, "facing=east": {"model": "dndmod:block/royal_banner", "y": 90}, "facing=south": {"model": "dndmod:block/royal_banner", "y": 180}, "facing=west": {"model": "dndmod:block/royal_banner", "y": 270}}}

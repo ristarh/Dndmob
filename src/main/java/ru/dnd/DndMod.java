@@ -186,6 +186,7 @@ public class DndMod {
             Magic.register(event);
             Rpg.registerItems(event);
             Familiars.registerContent(event);
+            Royal.register(event);
             event.register(Registries.ENTITY_TYPE, id("wagon"), () -> {
                 Wagon.TYPE = EntityType.Builder.<Wagon>of(Wagon::new, MobCategory.MISC).sized(1.8f, 1.6f)
                         .passengerAttachments(1.15f).updateInterval(1).build("wagon");
@@ -204,6 +205,7 @@ public class DndMod {
         Academy.register();
         Familiars.register();
         Shops.register();
+        Forest.register();
 
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); Familiars.reset(); });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> state.save(event.getServer()));

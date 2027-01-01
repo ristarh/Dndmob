@@ -1,0 +1,1 @@
+{"variants": {"facing=north": {"model": "dndmod:block/emblem_asteria", "y": 0}, "facing=east": {"model": "dndmod:block/emblem_asteria", "y": 90}, "facing=south": {"model": "dndmod:block/emblem_asteria", "y": 180}, "facing=west": {"model": "dndmod:block/emblem_asteria", "y": 270}}}

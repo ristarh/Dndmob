@@ -128,29 +128,18 @@ public class Shots {
         shot(mc, 200, "2_street");
         camera(5, 0.5, -57, 61, 180, 8);      // тронный зал
         shot(mc, 200, "3_throne");
-        camera(5, -64.5, -59, 61, 90, 4);     // собор
-        shot(mc, 200, "4_cathedral");
-        camera(5, 64.5, -59, 61, -90, 4);     // библиотека
-        shot(mc, 200, "5_library");
-        // дом в разрезе и внутри
-        camera(5, 302, -59.6, 0, 90, 18);
-        steps.add(new Step(80, () -> server(s -> Decor.house(s.overworld(), new BlockPos(300, -61, 0), -1,
-                Blocks.CALCITE, Blocks.STRIPPED_SPRUCE_LOG, Decor.ROOFS[1]))));
-        shot(mc, 200, "6_house_inside");
-        camera(5, 286, -55, 12, -130, 12);
-        shot(mc, 200, "7_house");
-        // 5: боссы
-        camera(5, -150, -52, -6, 0, 10);
-        steps.add(new Step(100, () -> server(s -> {
-            ServerLevel level = s.overworld();
-            Build.box(level, new BlockPos(-150, -61, 25), -34, 0, -12, 34, 0, 24, Blocks.POLISHED_BLACKSTONE);
-            Build.box(level, new BlockPos(-150, -60, 39), -30, 0, -3, 30, 4, 4, Blocks.POLISHED_BLACKSTONE_BRICKS);
-            BeastKind[] front = {BeastKind.BOAR, BeastKind.SCORPION, BeastKind.GOLEM, BeastKind.SPIDER, BeastKind.FENRIR, BeastKind.TREANT, BeastKind.SLIME_KING};
-            for (int i = 0; i < front.length; i++) beast(level, front[i], -150 + 23 - i * 7.6, -60, 19, 180);
-            BeastKind[] back = {BeastKind.FROST_DRAGON, BeastKind.SERPENT, BeastKind.DRAGON, BeastKind.PHOENIX, BeastKind.BONE_DRAGON};
-            for (int i = 0; i < back.length; i++) beast(level, back[i], -150 + 24 - i * 12, -55, 40, 180);
-        })));
-        shot(mc, 200, "5_bosses");
+        camera(5, 0.5, -58.5, 44, 180, 6);    // трон вблизи
+        shot(mc, 100, "4_throne_close");
+        camera(5, 0.5, -53, 89, 180, -2);     // фасад замка с гербами
+        shot(mc, 200, "5_castle");
+        camera(5, 400, -36, 112, 180, 30);    // лес
+        command(100, 400, 0, "dnd forest");
+        shot(mc, 400, "6_forest");
+        steps.add(new Step(5, () -> {
+            net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
+            var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));
+            System.out.println("[dndmod-shots] предметов во вкладке: " + (tab == null ? -1 : tab.getDisplayItems().size()));
+        }));
         steps.add(new Step(60, () -> {
             System.out.println("[dndmod-shots] ГОТОВО");
             mc.stop();

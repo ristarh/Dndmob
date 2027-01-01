@@ -1,0 +1,1 @@
+{"render_type": "minecraft:cutout", "textures": {"p": "dndmod:block/emblem_asteria", "particle": "minecraft:block/gold_block"}, "elements": [{"from": [-6, -6, 15], "to": [22, 22, 15.9], "faces": {"north": {"texture": "#p", "uv": [0, 0, 16, 16]}}}]}
