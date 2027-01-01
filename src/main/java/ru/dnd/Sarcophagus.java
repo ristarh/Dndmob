@@ -51,6 +51,7 @@ class Sarcophagus extends Royal.Facing {
             p.getInventory().placeItemBackInInventory(Magic.book(Spell.values()[random.nextInt(Spell.values().length)]));
         }
         if (kind == 1) give(p, item("steel_sword"), 1);
+        if (kind >= 2) give(p, item(Blades.Style.values()[kind >= 3 ? (kind - 3) % 4 : random.nextInt(4)].item), 1);
         if (kind == 2) {
             give(p, item("mithril_sword"), 1);
             give(p, Items.ENCHANTED_GOLDEN_APPLE, 1);

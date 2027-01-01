@@ -135,13 +135,11 @@ public class Shots {
         command(5, 0, 0, "execute positioned 0.5 -60 -103 run dnd goddess sun");
         camera(5, 0.5, -57.5, -99, 180, 8);
         shot(mc, 100, "3_goddess");
-        camera(5, -41.5, -58, -57.5, -90, 10);        // коридор лабиринта
-        shot(mc, 200, "4_corridor");
-        command(5, 0, 0, "fill -94 -53 -196 94 -53 -103 minecraft:air");
-        command(5, 0, 0, "fill -94 -53 -102 94 -53 -9 minecraft:air");
-        command(5, 0, 0, "fill -94 -48 -116 94 -48 -89 minecraft:air");
-        camera(20, 0.5, 70, 20, 180, 52);             // лабиринт без крыши
-        shot(mc, 600, "5_maze");
+        // приём клинка на открытой площадке
+        camera(20, 300.5, -57, 306.5, 180, 22);
+        command(5, 300, 300, "time set 13000");
+        command(10, 300, 300, "item replace entity @a weapon.mainhand with dndmod:blade_flame");
+        shot(mc, 100, "4_blades");
         steps.add(new Step(5, () -> {
             net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
             var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));

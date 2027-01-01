@@ -92,6 +92,21 @@ class Magic {
                 sp.displayClientMessage(Component.literal("Вы не знаете это заклинание. Учитесь в академии."), true);
                 return InteractionResultHolder.fail(stack);
             }
+            int cost = switch (spell) {
+                case ATOM, METEOR -> 45;
+                case REWIND, AEGIS, LIGHTNING, BLOOD -> 30;
+                case FIRE, WIND, SHADOW -> 15;
+                default -> 22;
+            };
+            if (!Mana.spend(sp, cost, spell.title)) return InteractionResultHolder.fail(stack);
+            // магический круг под ногами
+            for (int i = 0; i < 40; i++) {
+                double a = i * Math.PI / 20;
+                for (double r : new double[]{1.1, 1.7}) {
+                    ((ServerLevel) level).sendParticles(spell.particle, sp.getX() + Math.cos(a) * r, sp.getY() + 0.15,
+                            sp.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
+                }
+            }
             cast((ServerLevel) level, sp);
             sp.getCooldowns().addCooldown(this, 80);
             sp.swing(hand, true);

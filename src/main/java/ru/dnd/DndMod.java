@@ -184,6 +184,7 @@ public class DndMod {
                 return NPC;
             });
             Magic.register(event);
+            Blades.register(event);
             Rpg.registerItems(event);
             Familiars.registerContent(event);
             Royal.register(event);
@@ -272,6 +273,7 @@ public class DndMod {
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
             Metropolis.tick(event.getServer());
             Catacombs.tick(event.getServer());
+            Mana.tick(event.getServer());
             tick(event.getServer());
         });
 
