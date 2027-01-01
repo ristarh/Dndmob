@@ -109,6 +109,42 @@ class Magic {
             var near = level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(9),
                     e -> e != p && e.position().subtract(p.position()).normalize().dot(look) > 0.6);
             switch (spell) {
+                case DEVOUR -> near.forEach(e -> {
+                    e.hurt(p.damageSources().indirectMagic(p, p), 6);
+                    Vec3 pull = p.position().subtract(e.position()).normalize().scale(0.8);
+                    e.push(pull.x, 0.2, pull.z);
+                    p.heal(3);
+                });
+                case REWIND -> {
+                    var data = p.getPersistentData();
+                    if (data.contains("dndRewindX")) {
+                        p.teleportTo(data.getDouble("dndRewindX"), data.getDouble("dndRewindY"), data.getDouble("dndRewindZ"));
+                        p.setHealth(Math.max(p.getHealth(), data.getFloat("dndRewindHp")));
+                        data.remove("dndRewindX");
+                        p.displayClientMessage(Component.literal("Время отмотано назад..."), true);
+                    } else {
+                        data.putDouble("dndRewindX", p.getX());
+                        data.putDouble("dndRewindY", p.getY());
+                        data.putDouble("dndRewindZ", p.getZ());
+                        data.putFloat("dndRewindHp", p.getHealth());
+                        p.displayClientMessage(Component.literal("Миг запомнен. Примени ещё раз, чтобы вернуться."), true);
+                    }
+                }
+                case ATOM -> {
+                    level.sendParticles(spell.particle, aim.x, aim.y + 1, aim.z, 600, 3, 2, 3, 0.1);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER, aim.x, aim.y + 1, aim.z, 3, 1, 1, 1, 0);
+                    level.getEntitiesOfClass(LivingEntity.class, net.minecraft.world.phys.AABB.ofSize(aim, 10, 8, 10), e -> e != p)
+                            .forEach(e -> e.hurt(p.damageSources().indirectMagic(p, p), 14));
+                }
+                case AEGIS -> {
+                    p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 2));
+                    p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 400, 2));
+                    level.sendParticles(spell.particle, p.getX(), p.getY() + 1, p.getZ(), 80, 0.8, 1, 0.8, 0.2);
+                }
+                case STONE -> near.stream().min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(p))).ifPresent(e -> {
+                    e.hurt(p.damageSources().indirectMagic(p, p), 12);
+                    e.push(look.x * 1.6, 0.4, look.z * 1.6);
+                });
                 case FIRE -> {
                     SmallFireball ball = new SmallFireball(level, p, look);
                     ball.setPos(eye.x + look.x, eye.y - 0.2, eye.z + look.z);

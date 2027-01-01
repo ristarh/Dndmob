@@ -18,8 +18,8 @@ import static ru.dnd.Build.set;
  * Всё считается от двери: +x смотрит на улицу.
  */
 class Homes {
-    static final int STYLES = 6;
-    private static final int JAPAN = 0, FACHWERK = 1, GOTHIC = 2, IMPERIAL = 3, FRONTIER = 4, ARCANE = 5;
+    static final int STYLES = 10;
+    private static final int JAPAN = 0, FACHWERK = 1, GOTHIC = 2, IMPERIAL = 3, FRONTIER = 4, ARCANE = 5, CHINESE = 6, ANTIQUE = 7, COPPER = 8, NORTH = 9;
     private static final int GABLE_Z = 0, GABLE_X = 1, HIP = 2, FLAT = 3;
 
     private record Roofing(Block stairs, Block full, Block slab) {}
@@ -48,7 +48,20 @@ class Homes {
             new Palette(new Block[]{Blocks.OAK_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.STRIPPED_OAK_WOOD}, Blocks.OAK_LOG,
                     Blocks.COBBLESTONE, Blocks.SPRUCE_PLANKS, Blocks.GLASS_PANE, Blocks.OAK_DOOR, new Roofing[]{SPRUCE, OAK}),
             new Palette(new Block[]{Blocks.MUD_BRICKS, Blocks.PINK_TERRACOTTA, Blocks.CALCITE, Blocks.END_STONE_BRICKS}, Blocks.STRIPPED_MANGROVE_LOG,
-                    Blocks.TUFF_BRICKS, Blocks.CHERRY_PLANKS, Blocks.MAGENTA_STAINED_GLASS_PANE, Blocks.CHERRY_DOOR, new Roofing[]{PURPUR, CHERRY, TEAL})};
+                    Blocks.TUFF_BRICKS, Blocks.CHERRY_PLANKS, Blocks.MAGENTA_STAINED_GLASS_PANE, Blocks.CHERRY_DOOR, new Roofing[]{PURPUR, CHERRY, TEAL}),
+            new Palette(new Block[]{Blocks.WHITE_CONCRETE, Blocks.RED_TERRACOTTA, Blocks.CALCITE}, Blocks.STRIPPED_MANGROVE_LOG,
+                    Blocks.STONE_BRICKS, Blocks.DARK_OAK_PLANKS, Blocks.ORANGE_STAINED_GLASS_PANE, Blocks.MANGROVE_DOOR,
+                    new Roofing[]{new Roofing(Blocks.WARPED_STAIRS, Blocks.WARPED_PLANKS, Blocks.WARPED_SLAB), DARK,
+                            new Roofing(Blocks.BAMBOO_MOSAIC_STAIRS, Blocks.BAMBOO_MOSAIC, Blocks.BAMBOO_MOSAIC_SLAB)}),
+            new Palette(new Block[]{Blocks.SMOOTH_SANDSTONE, Blocks.SMOOTH_QUARTZ, Blocks.END_STONE_BRICKS}, Blocks.QUARTZ_PILLAR,
+                    Blocks.CUT_SANDSTONE, Blocks.SMOOTH_STONE, Blocks.GLASS_PANE, Blocks.BIRCH_DOOR,
+                    new Roofing[]{new Roofing(Blocks.ACACIA_STAIRS, Blocks.ACACIA_PLANKS, Blocks.ACACIA_SLAB), BRICK}),
+            new Palette(new Block[]{Blocks.BRICKS, Blocks.EXPOSED_COPPER, Blocks.WEATHERED_COPPER, Blocks.DEEPSLATE_BRICKS}, Blocks.OXIDIZED_CUT_COPPER,
+                    Blocks.MOSSY_STONE_BRICKS, Blocks.SPRUCE_PLANKS, Blocks.GRAY_STAINED_GLASS_PANE, Blocks.SPRUCE_DOOR,
+                    new Roofing[]{DARK}),
+            new Palette(new Block[]{Blocks.SPRUCE_PLANKS, Blocks.STRIPPED_SPRUCE_WOOD, Blocks.PACKED_ICE}, Blocks.SPRUCE_LOG,
+                    Blocks.STONE_BRICKS, Blocks.SPRUCE_PLANKS, Blocks.LIGHT_BLUE_STAINED_GLASS_PANE, Blocks.SPRUCE_DOOR,
+                    new Roofing[]{new Roofing(Blocks.QUARTZ_STAIRS, Blocks.SNOW_BLOCK, Blocks.QUARTZ_SLAB)})};
 
     private static final Block[] CARPETS = {Blocks.RED_CARPET, Blocks.BLUE_CARPET, Blocks.GREEN_CARPET, Blocks.PURPLE_CARPET,
             Blocks.ORANGE_CARPET, Blocks.CYAN_CARPET, Blocks.PINK_CARPET, Blocks.WHITE_CARPET};
@@ -76,7 +89,7 @@ class Homes {
         this.rx = 2 + random.nextInt(3);
         this.rz = 2 + random.nextInt(3);
         this.floors = switch (style) {
-            case JAPAN, FRONTIER -> 1 + random.nextInt(2);
+            case JAPAN, FRONTIER, ANTIQUE -> 1 + random.nextInt(2);
             case GOTHIC -> 2 + random.nextInt(2);
             default -> 1 + random.nextInt(3);
         };
@@ -156,6 +169,25 @@ class Homes {
         }
     }
 
+    private void box(int x1, int y1, int z1, int x2, int y2, int z2, Block block) {
+        for (int x = x1; x <= x2; x++) for (int y = y1; y <= y2; y++) for (int z = z1; z <= z2; z++) put(x, y, z, block);
+    }
+
+    /** Свой стиль у каждого народа. */
+    static int styleOf(String race) {
+        return switch (race) {
+            case "kitsune", "dragon" -> CHINESE;
+            case "angel", "highelf" -> ANTIQUE;
+            case "dwarf", "goblin" -> COPPER;
+            case "snowelf" -> NORTH;
+            case "vampire", "demon", "darkelf" -> GOTHIC;
+            case "elf", "fairy" -> ARCANE;
+            case "neko", "bunny" -> JAPAN;
+            case "orc", "wolf" -> FRONTIER;
+            default -> FACHWERK;
+        };
+    }
+
     // ---------- крыши ----------
     private void stair(int x, int y, int z, Direction facing) {
         state(x, y, z, roof.stairs.defaultBlockState().setValue(StairBlock.FACING, facing));
@@ -165,7 +197,10 @@ class Homes {
         int kind = switch (style) {
             case JAPAN -> random.nextBoolean() ? HIP : GABLE_Z;
             case IMPERIAL -> random.nextInt(3) == 0 ? HIP : FLAT;
-            case GOTHIC -> random.nextBoolean() ? GABLE_X : GABLE_Z;
+            case GOTHIC, NORTH -> random.nextBoolean() ? GABLE_X : GABLE_Z;
+            case CHINESE -> HIP;
+            case ANTIQUE -> random.nextInt(3) == 0 ? HIP : GABLE_X;
+            case COPPER -> FLAT;
             default -> random.nextInt(3);
         };
         int base = top + 1;
@@ -189,7 +224,7 @@ class Homes {
                     else if (Math.abs(z) == sz) stair(x, y, z, z < 0 ? Direction.SOUTH : Direction.NORTH);
                     else stair(x, y, z, x < 0 ? front : back);
                 }
-                if (style == JAPAN && i == 0) {                // загнутые углы
+                if ((style == JAPAN || style == CHINESE) && i == 0) {                // загнутые углы
                     for (int x : new int[]{-sx, sx}) for (int z : new int[]{-sz, sz}) { put(x, y, z, roof.full); put(x, y + 1, z, roof.slab); }
                 }
             }
@@ -261,6 +296,39 @@ class Homes {
                 put(-rx - 1, 1, rz, Blocks.HAY_BLOCK);
                 put(-rx - 1, 2, rz, Blocks.PUMPKIN);
                 if (random.nextBoolean()) put(-rx, 1, -rz - 1, Blocks.TARGET);
+            }
+            case CHINESE -> {
+                BlockState eave = roof.slab.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+                for (int y = 4; y < top; y += 4) {             // крыша на каждом ярусе
+                    for (int x = -rx - 1; x <= rx + 1; x++) for (int z = -rz - 1; z <= rz + 1; z++) {
+                        boolean ex = Math.abs(x) == rx + 1, ez = Math.abs(z) == rz + 1;
+                        if (ex && ez) put(x, y + 1, z, roof.slab);
+                        if (ex || ez) state(x, y, z, eave);
+                    }
+                }
+                for (int z : new int[]{-rz, rz}) {             // красные фонари
+                    put(rx + 1, 3, z, roof.full);
+                    put(rx + 1, 2, z, Blocks.SHROOMLIGHT);
+                    put(rx + 1, 1, z, Blocks.RED_STAINED_GLASS);
+                }
+            }
+            case ANTIQUE -> {                                  // колоннада и кипарисы
+                for (int z = -rz; z <= rz; z += 2) if (z != 0) for (int y = 1; y < 4; y++) put(rx + 1, y, z, Blocks.QUARTZ_PILLAR);
+                for (int z = -rz; z <= rz; z++) put(rx + 1, 4, z, Blocks.SMOOTH_QUARTZ_SLAB);
+                for (int y = 1; y <= 5; y++) put(-rx - 1, y, random.nextBoolean() ? rz : -rz, Blocks.SPRUCE_LEAVES);
+            }
+            case COPPER -> {                                   // трубы, баки и зелень
+                int pipe = random.nextBoolean() ? rz : -rz;
+                for (int y = 1; y <= top + 2; y++) put(-rx - 1, y, pipe, y % 4 == 0 ? Blocks.CUT_COPPER : Blocks.LIGHTNING_ROD);
+                box(-1, top + 2, -1, 1, top + 4, 1, Blocks.OXIDIZED_COPPER);
+                for (int y = 2; y <= top; y++) for (int z = -rz; z <= rz; z++) {
+                    if (random.nextInt(5) == 0) put(-rx - 1, y, z, Blocks.OAK_LEAVES);
+                }
+                for (int x = -rx; x <= rx; x++) if (random.nextBoolean()) put(x, top + 2, -rz, Blocks.FLOWERING_AZALEA_LEAVES);
+                for (int z = -rz + 1; z < rz; z++) put(rx + 1, Math.min(top, 5), z, Blocks.CHAIN);
+            }
+            case NORTH -> {
+                for (int z = -rz; z <= rz; z++) if (random.nextBoolean()) put(-rx - 1, 1, z, Blocks.SNOW_BLOCK);
             }
             default -> {                                        // башенка с кристаллом
                 int height = top + Math.max(rx, rz) + 3;

@@ -96,6 +96,18 @@ class Metropolis {
         }
         int reach = Math.max(Math.abs(cx), Math.abs(cz));
         if (reach <= CORE + 5 || Math.abs(i) > LAST || Math.abs(j) > LAST) return;
+        if (Math.max(Math.abs(i), Math.abs(j)) == 12) {       // кольцевой канал
+            canal(level, o, cx, cz, i, j);
+            return;
+        }
+        if (j != 0 && i != 0 && spoke(cx, cz) < 7) {          // белая стена между кварталами
+            for (int x = cx - 6; x < cx + 6; x++) for (int z = cz - 6; z < cz + 6; z++) {
+                if (spoke(x, z) > 1.2) continue;
+                for (int y = 1; y <= 9; y++) set(level, o.offset(x, y, z), Blocks.QUARTZ_BLOCK);
+                if ((x + z & 1) == 0) set(level, o.offset(x, 10, z), Blocks.QUARTZ_BRICKS);
+            }
+            return;
+        }
         if (i == 0 || j == 0) {                               // проспект: фонари и клумбы
             for (int side : new int[]{-5, 5}) {
                 BlockPos at = i == 0 ? o.offset(side, 0, cz) : o.offset(cx, 0, side);
@@ -116,7 +128,8 @@ class Metropolis {
     private static void house(ServerLevel level, BlockPos c, int i, int j) {
         int hash = Math.floorMod(i * 73 + j * 151, 997);
         // шесть кварталов по кругу, изредка среди них чужой стиль
-        int style = (int) ((Math.atan2(j, i) + Math.PI) / (Math.PI * 2) * Homes.STYLES) % Homes.STYLES;
+        int[] sectors = {6, 7, 1, 2, 6, 5};       // два квартала китайские
+        int style = sectors[(int) ((Math.atan2(j, i) + Math.PI) / (Math.PI * 2) * 6) % 6];
         if (hash % 7 == 0) style = hash / 7 % Homes.STYLES;
         Homes.build(level, c, i < 0 ? 1 : -1, style, c.asLong());
         if (hash % 11 != 0) return;
@@ -125,6 +138,25 @@ class Metropolis {
         String[] jobs = {"Горожанка", "Швея", "Пекарша", "Горожанин", "Оружейник", "Писарь"};
         person(level, c.offset(i < 0 ? 5 : -5, 1, 0), "human", look,
                 jobs[look] + " " + human.names.get(hash % human.names.size()), "", 10);
+    }
+
+    /** Расстояние до ближайшего из четырёх диагональных лучей (под 60 и 120 градусов). */
+    private static double spoke(int x, int z) {
+        return Math.abs(Math.abs(z) * 0.5 - Math.abs(x) * 0.866);
+    }
+
+    private static void canal(ServerLevel level, BlockPos o, int cx, int cz, int i, int j) {
+        for (int x = cx - 6; x < cx + 6; x++) for (int z = cz - 6; z < cz + 6; z++) {
+            int reach = Math.max(Math.abs(x), Math.abs(z)), ax = Math.min(Math.abs(x), Math.abs(z));
+            if (reach >= 141 && reach <= 148) {
+                set(level, o.offset(x, -2, z), Blocks.PRISMARINE_BRICKS);
+                set(level, o.offset(x, -1, z), Blocks.WATER);
+                set(level, o.offset(x, 0, z), Blocks.WATER);
+                if (ax <= 4) set(level, o.offset(x, 1, z), Blocks.STONE_BRICK_SLAB);   // мост
+            } else if ((reach == 139 || reach == 150) && ax % 6 == 5) {
+                for (int y = 1; y <= 5; y++) set(level, o.offset(x, y, z), Blocks.SPRUCE_LEAVES);
+            }
+        }
     }
 
     private static void park(ServerLevel level, BlockPos c, int kind) {
@@ -171,6 +203,7 @@ class Metropolis {
     }
 
     private static void towers(ServerLevel level, BlockPos o) {
+        Palace.whale(level, o.offset(55, 85, -40));
         for (int t = -WALL; t <= WALL; t += 38) {
             // WALL = 227, шаг 38: башни по всему периметру
             for (int[] at : new int[][]{{t, -WALL + 1}, {t, WALL - 1}, {-WALL + 1, t}, {WALL - 1, t}}) {

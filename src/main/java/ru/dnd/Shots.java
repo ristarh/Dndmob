@@ -127,19 +127,15 @@ public class Shots {
         }));
         command(100, 0, 0, "kill @e[type=minecraft:slime]");
         shot(mc, 900, "1_kingdom");
-        camera(5, 150, -30, 420, 140, 28);
-        shot(mc, 300, "2_district");
-        camera(5, 150, -38, 300, 140, 32);
-        shot(mc, 200, "3_houses_a");
-        camera(5, -120, -38, 200, 45, 32);
-        shot(mc, 300, "4_houses_b");
-        camera(5, -100, -38, 370, -140, 32);
-        shot(mc, 300, "5_houses_c");
-        camera(5, 102.5, -59, 257, 180, 8);          // улица
-        shot(mc, 200, "6_street");
-        command(5, 0, 0, "summon minecraft:marker 0 0 0");
-        camera(5, 96.5, -60, 263.5, -90, 12);        // внутри дома
-        shot(mc, 200, "7_inside");
+        camera(5, 0.5, -15, 310, 180, -8);          // дворец
+        shot(mc, 300, "2_palace");
+        camera(5, 60, -25, 470, 150, 28);            // китайский квартал
+        shot(mc, 300, "3_china");
+        camera(5, -170, -20, 420, -130, 24);         // стены и канал
+        shot(mc, 300, "4_districts");
+        camera(5, -800, -15, 215, 180, 25);
+        command(100, -800, 0, "dnd city kitsune");
+        shot(mc, 500, "5_kitsune");
         steps.add(new Step(5, () -> {
             net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
             var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));

@@ -14,7 +14,12 @@ enum Spell {
     LIGHT("light_staff", "Святой свет", ParticleTypes.END_ROD),
     BLOOD("blood_staff", "Кровавая жатва", ParticleTypes.CRIMSON_SPORE),
     POISON("poison_staff", "Ядовитое облако", ParticleTypes.ITEM_SLIME),
-    METEOR("meteor_staff", "Метеор", ParticleTypes.LAVA);
+    METEOR("meteor_staff", "Метеор", ParticleTypes.LAVA),
+    DEVOUR("devour_staff", "Поглощение", ParticleTypes.ITEM_SLIME),
+    REWIND("time_staff", "Возврат во времени", ParticleTypes.REVERSE_PORTAL),
+    ATOM("atom_staff", "Фиолетовый взрыв", ParticleTypes.DRAGON_BREATH),
+    AEGIS("aegis_staff", "Щит реликвии", ParticleTypes.TOTEM_OF_UNDYING),
+    STONE("stone_staff", "Каменное ядро", ParticleTypes.CRIT);
 
     final String item, title;
     final ParticleOptions particle;

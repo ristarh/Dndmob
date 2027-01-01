@@ -19,7 +19,7 @@ class Cities {
 
     static int jailDistance(boolean capital) { return capital ? 34 : 18; }
 
-    static int jailX(boolean capital) { return capital ? -34 : -18; }
+    static int jailX(boolean capital) { return capital ? -58 : -18; }
 
     private record Theme(Block wall, Block floor, Block roof, Block pillar, Block lamp) {}
 
@@ -131,7 +131,7 @@ class Cities {
         int n = 0;
         for (int x : rows) for (int z : rows) {
             int ax = Math.abs(x), az = Math.abs(z);
-            boolean taken = capital ? (ax <= 20 && az <= 20) || (ax <= 24 && z <= -20) || (x > 0 && x <= 24 && z >= 18 && z <= 28)
+            boolean taken = capital ? (ax <= 20 && az <= 20) || (ax <= 32 && z <= -14) || (x > 0 && x <= 24 && z >= 18 && z <= 28)
                     || (x == jailX(true) && z == -jailDistance(true)) || (ax == 39 && az == 39 && x < 0 && z < 0)
                     : ax <= 9 && (az <= 9 || z == -25);
             if (taken || capital && x == -39 && z == -39) continue;
@@ -144,12 +144,9 @@ class Cities {
         if (capital) districts(level, o, id, t);
     }
 
-    /** Люди живут в белых домах с разноцветными крышами, остальные народы - из своих материалов. */
+    /** У каждого королевства дома в своём стиле. */
     private static void home(ServerLevel level, BlockPos o, int door, String id, Theme t, int variant) {
-        boolean human = id.equals("human");
-        Block wall = human ? (variant % 4 == 0 ? Blocks.STRIPPED_BIRCH_WOOD : Blocks.CALCITE) : t.wall;
-        Block beam = human ? Blocks.STRIPPED_SPRUCE_LOG : t.pillar;
-        Decor.house(level, o, door, wall, beam, Decor.ROOFS[variant % Decor.ROOFS.length]);
+        Homes.build(level, o, door, Homes.styleOf(id), o.asLong() + variant);
     }
 
     /** Внешнее кольцо столицы: собор, библиотека, казармы, конюшни, усадьбы, поля, мельницы. */
@@ -162,8 +159,6 @@ class Cities {
         Decor.manor(level, o.offset(40, 0, -70), -1, 1);
         Decor.manor(level, o.offset(-18, 0, 70), 1, 3);
         Decor.manor(level, o.offset(18, 0, 70), -1, 5);
-        garden(level, o.offset(-16, 0, -70), t);
-        garden(level, o.offset(16, 0, -70), t);
         Decor.farm(level, o.offset(-46, 0, 70));
         Decor.farm(level, o.offset(46, 0, 70));
         for (int sx : new int[]{-70, 70}) for (int sz : new int[]{-68, 68}) Decor.windmill(level, o.offset(sx, 0, sz));
@@ -317,6 +312,7 @@ class Cities {
             Royal.flower(level, c.offset(x, 0, 15), x);
             Royal.flower(level, c.offset(-x, 0, 15), x + 3);
         }
+        Palace.build(level, c, t.wall, t.roof);
     }
 
     private static void jailCell(ServerLevel level, BlockPos j, int s, Theme t) {
@@ -422,7 +418,7 @@ class Cities {
         }
         int[][] posts = capital
                 ? new int[][]{{-3, 80}, {3, 80}, {-3, -80}, {3, -80}, {80, -3}, {80, 3}, {-80, -3}, {-80, 3},
-                        {-4, -25}, {4, -25}, {-9, -44}, {9, -44}, {-31, -34}, {12, 12}}
+                        {-4, -25}, {4, -25}, {-9, -44}, {9, -44}, {-58, -28}, {12, 12}}
                 : new int[][]{{-3, 28}, {3, 28}, {28, 3}, {-28, -3}};
         for (int i = 0; i < posts.length; i++) {
             spawn(level, o.offset(posts[i][0], 1, posts[i][1]), id, race, 6, "Стражник " + race.names.get((i * 2 + 1) % race.names.size()),
