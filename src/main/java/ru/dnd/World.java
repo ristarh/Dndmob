@@ -65,6 +65,8 @@ class World {
         if (a.equals(b)) return 100;
         Integer known = mod().state.relations.get(pair(a, b));
         if (known != null) return known;
+        Integer royal = Kingdoms.relation(a, b);
+        if (royal != null) return royal;
         // стартовые отношения
         return switch (pair(a, b)) {
             case "darkelf|elf" -> -70;
@@ -89,7 +91,8 @@ class World {
     /** Цена растёт от спроса и падает от хорошей репутации. */
     static int price(ServerPlayer p, String race, String item, int base) {
         double demand = 1 + 0.1 * Math.min(10, mod().state.demand.getOrDefault(race + "|" + item, 0));
-        double friend = 1 - reputation(p, race) * 0.003;
+        double kingdom = Kingdoms.priceFactor(p, race);
+        double friend = kingdom >= 0 ? kingdom : 1 - reputation(p, race) * 0.003;
         return Math.max(1, (int) Math.round(base * demand * friend));
     }
 

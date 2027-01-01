@@ -208,8 +208,9 @@ public class DndMod {
         Shops.register();
         Forest.register();
         Catacombs.register();
+        Kingdoms.register();
 
-        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); Familiars.reset(); });
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); Familiars.reset(); Kingdoms.reset(); Mana.reset(); });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> state.save(event.getServer()));
 
         NeoForge.EVENT_BUS.addListener((ServerChatEvent event) -> {
@@ -368,6 +369,8 @@ public class DndMod {
     private void crime(ServerPlayer player, DndNpc victim, boolean murder) {
         Config.Race race = config.races.get(victim.race());
         if (race == null || player.isCreative()) return;
+        // налётчики и сборщики долгов - дело королевств, а не городской стражи
+        if (victim.role.startsWith("raider:") || victim.role.startsWith("collector:")) return;
         String key = player.getStringUUID();
         // с врагом драка не преступление
         if (atWar(player, victim.race()) || !victim.owner.isEmpty()) return;
@@ -487,6 +490,7 @@ public class DndMod {
             info(player, "С преступником здесь не разговаривают.");
             return;
         }
+        if (!Kingdoms.audience(player, npc)) return;
         Talk old = talks.get(player.getUUID());
         if (old != null && old.npc == npc) return;
         Talk talk = new Talk();
@@ -596,10 +600,11 @@ public class DndMod {
             info(player, "Сейчас вам ничего не предлагают.");
             return 0;
         }
-        if (!pay(player, talk.offerPrice)) return 0;
+        if (!Kingdoms.mayBuy(player, talk.npc) || !pay(player, talk.offerPrice)) return 0;
         Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(talk.offer.item));
         player.getInventory().placeItemBackInInventory(new ItemStack(item, talk.offer.count));
         info(player, "Сделка совершена!");
+        Kingdoms.sale(player, talk.npc, talk.offerPrice);
         state.demand.merge(talk.npc.race() + "|" + talk.offer.item, 1, Integer::sum);
         talk.offer = null;
         return 1;

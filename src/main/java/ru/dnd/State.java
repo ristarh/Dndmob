@@ -27,6 +27,7 @@ class State {
     Map<String, Integer> demand = new HashMap<>();         // "раса|товар"
     long day;
     Map<String, String> classes = new HashMap<>();
+    Kingdoms.Realm realm;  // жадные королевства
     Mega mega;             // стройка великой столицы
     Mega crypt;            // древние катакомбы
     int autoStep;          // сколько мест уже построено само

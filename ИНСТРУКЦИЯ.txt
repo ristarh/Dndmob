@@ -1,7 +1,7 @@
-КОРОЛЕВСТВО АСТЕРИЯ 21.0.0 (NeoForge 21.1, Minecraft 1.21.1)
+КОРОЛЕВСТВО АСТЕРИЯ 22.0.0 (NeoForge 21.1, Minecraft 1.21.1)
 
 УСТАНОВКА
-1. Положи dndmod-21.0.0.jar в папку mods (на сервере и у каждого игрока). Старый dndmod удали.
+1. Положи dndmod-22.0.0.jar в папку mods (на сервере и у каждого игрока). Старый dndmod удали.
 2. Создай НОВЫЙ мир. Мир сам застраивается несколько минут, в это время возможны подлагивания.
    Постройки сносят всё на своём месте, поэтому старый мир с твоими домами не бери.
 
@@ -46,3 +46,9 @@ Ollama должна быть запущена на том компьютере, 
 /dnd spare, /dnd tribute, /dnd fine
 
 Настройки: config\dndmod_v7.json ("autoBuild": false - не строить самому, "blood": false - без крови).
+
+ЖАДНЫЕ КОРОЛЕВСТВА (22.0.0)
+Королевства: valheim, silvania, kharzum, asphodel, tengu, atlantis.
+/kingdom list, info <имя>, trade <имя>, pay <имя> <золото>, buyland <имя>, relations
+Админ: /kingdom greed <имя> <0-100>, war <a> <b>, rep <игрок> <имя> <n>, atlantis
+Настройки: config/dndmod_kingdoms.json
