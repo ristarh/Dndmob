@@ -129,6 +129,7 @@ public class Shots {
         camera(5, 0.5, -57, 61, 180, 8);      // тронный зал
         shot(mc, 200, "3_throne");
         camera(5, 0.5, -58.5, 44, 180, 6);    // трон вблизи
+        command(10, 0, 0, "execute positioned 0.5 -59 39 run tp @e[type=dndmod:npc,distance=..7] ~8 ~ ~4");
         shot(mc, 100, "4_throne_close");
         camera(5, 0.5, -53, 89, 180, -2);     // фасад замка с гербами
         shot(mc, 200, "5_castle");
