@@ -217,16 +217,16 @@ public class DndMod {
         War.register();
         Vault.register();
 
+        // перестроить столицу по-великому в уже созданном мире
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> event.getDispatcher().register(
-                Commands.literal("dnd").then(Commands.literal("worldtree").requires(s -> s.hasPermission(2)).executes(c -> {
-                    var source = c.getSource();
-                    if (WorldTree.command(source.getLevel(), BlockPos.containing(source.getPosition())) == 0) {
-                        source.sendFailure(Component.literal("Тут тесно, отойди подальше от построек."));
-                        return 0;
-                    }
-                    source.sendSuccess(() -> Component.literal("Мировое древо выросло: /dnd tp elf"), false);
-                    return 1;
-                }))));
+                Commands.literal("dnd").then(Commands.literal("capital").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("race", StringArgumentType.word())
+                                .suggests((ctx, b) -> { for (String r : new String[]{"human", "elf", "dwarf", "demon", "kitsune"}) b.suggest(r); return b.buildFuture(); })
+                                .executes(ctx -> capital(ctx.getSource(), StringArgumentType.getString(ctx, "race")))))));
+
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> event.getDispatcher().register(
+                Commands.literal("dnd").then(Commands.literal("worldtree").requires(s -> s.hasPermission(2))
+                        .executes(ctx -> capital(ctx.getSource(), "elf")))));
 
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); Familiars.reset(); Kingdoms.reset(); War.reset(); Mana.reset(); });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> state.save(event.getServer()));
@@ -332,6 +332,22 @@ public class DndMod {
                         }))));
     }
 
+    private int capital(CommandSourceStack source, String race) {
+        if (!Metropolis.great(race)) {
+            source.sendFailure(Component.literal("Великие столицы: human, elf, dwarf, demon, kitsune"));
+            return 0;
+        }
+        State.City old = state.cities.get(race);
+        if (old != null && old.r >= Metropolis.R) {
+            source.sendFailure(Component.literal("Уже великая: /dnd tp " + race));
+            return 0;
+        }
+        state.cities.remove(race);
+        int built = city(source, race, true);
+        if (built == 0 && old != null) state.cities.put(race, old);
+        return built;
+    }
+
     private int city(CommandSourceStack source, String raceId, boolean capital) {
         Config.Race race = config.races.get(raceId);
         ServerLevel level = source.getLevel();
@@ -345,9 +361,9 @@ public class DndMod {
             return 0;
         }
         BlockPos here = BlockPos.containing(source.getPosition());
-        boolean great = capital && raceId.equals("human");
+        boolean great = capital && Metropolis.great(raceId);
         int radius = great ? Metropolis.R : Cities.radius(capital);
-        BlockPos origin = switch (race.place) {
+        BlockPos origin = switch (great ? "land" : race.place) {
             case "under" -> new BlockPos(here.getX(), -40, here.getZ());
             case "sky" -> new BlockPos(here.getX(), 180, here.getZ());
             default -> here.offset(0, -1, radius + 5);
@@ -364,7 +380,7 @@ public class DndMod {
         c.jailX = Cities.jailX(capital);
         c.r = radius;
         state.cities.put(key, c);
-        if (great) Metropolis.start(level, origin);
+        if (great) Metropolis.start(level, origin, raceId);
         state.save(source.getServer());
         source.sendSuccess(() -> Component.literal((capital ? race.city : race.village) + ": построено. Перенестись: /dnd tp " + key), false);
         return 1;

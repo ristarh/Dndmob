@@ -29,6 +29,7 @@ class State {
     Map<String, String> classes = new HashMap<>();
     Kingdoms.Realm realm;  // жадные королевства
     Mega mega;             // стройка великой столицы
+    List<Mega> megaQueue = new ArrayList<>();
     Mega crypt;            // древние катакомбы
     int autoStep;          // сколько мест уже построено само
     Map<String, Integer> guild = new HashMap<>();          // игрок -> выполненные задания
@@ -41,7 +42,7 @@ class State {
     Map<String, Order> orders = new HashMap<>();           // заказ у кузнеца
     Map<String, Long> service = new HashMap<>();           // игрок на службе -> день последней платы
 
-    static class Mega { int x, y, z, step, top; }
+    static class Mega { int x, y, z, step, top, houses; String race; }
     static class Quest { String race, text, target; boolean kill; int count, progress, reward; }
     static class City { int x, y, z, jailZ, jailX, r = 17; }
     static class Fam { String kind; int level = 1, xp; }

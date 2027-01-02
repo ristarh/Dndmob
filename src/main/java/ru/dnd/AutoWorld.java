@@ -29,7 +29,13 @@ class AutoWorld {
             int x = spawn.getX() + (int) (Math.cos(angle) * radius);
             int z = spawn.getZ() + (int) (Math.sin(angle) * radius);
             String race = races.get(i);
-            boolean great = race.equals("human");
+            boolean great = Metropolis.great(race);
+            // великие столицы огромные: ставим их далеко друг от друга по диагоналям
+            int corner = List.of("elf", "dwarf", "demon", "kitsune").indexOf(race);
+            if (corner >= 0) {
+                x = spawn.getX() + (corner == 0 || corner == 3 ? 1350 : -1350);
+                z = spawn.getZ() + (corner < 2 ? 1350 : -1350);
+            }
             jobs.add(new Job("dnd city " + race, x, z, (great ? Metropolis.R : Cities.radius(true)) + 5));
             jobs.add(new Job("dnd village " + race, x + (great ? 330 : 130), z, Cities.radius(false) + 5));
             jobs.add(new Job("dnd guild " + race, x, z + (great ? 300 : 110), 22));
@@ -58,11 +64,14 @@ class AutoWorld {
                     spawn.getZ() + (int) (Math.sin(angle) * radius), 20));
             n++;
         }
-        // ничего не должно попасть внутрь великой столицы людей
-        Job capital = jobs.stream().filter(j -> j.command.equals("dnd city human")).findFirst().orElse(null);
-        if (capital != null) jobs.replaceAll(j -> j == capital || Math.abs(j.x - capital.x) >= 262
-                || Math.abs(j.z - capital.z) >= 262 ? j
-                : new Job(j.command, j.x, capital.z + (j.z >= capital.z ? 272 : -272), j.offset));
+        // ничего не должно попасть внутрь великих столиц
+        List<Job> capitals = jobs.stream().filter(j -> j.command.startsWith("dnd city ")
+                && Metropolis.great(j.command.substring(9))).toList();
+        for (Job capital : capitals) {
+            jobs.replaceAll(j -> capitals.contains(j) || Math.abs(j.x - capital.x) >= 262
+                    || Math.abs(j.z - capital.z) >= 262 ? j
+                    : new Job(j.command, j.x, capital.z + (j.z >= capital.z ? 272 : -272), j.offset));
+        }
         return jobs;
     }
 

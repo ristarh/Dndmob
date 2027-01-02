@@ -133,78 +133,21 @@ public class Shots {
                 "gamerule doMobSpawning false", "time set 4000", "weather clear", "gamerule sendCommandFeedback false"}) {
             command(5, 0, 0, rule);
         }
-        // катакомбы: вход (0, -61, 0), центр в (0, -61, -102)
-        camera(20, 0.5, -20, 20, 180, 35);
-        command(100, 0, 0, "dnd catacombs");
-        steps.add(new Step(100, () -> {
-            if (Catacombs.busy()) index--;
-        }));
-        command(40, 0, 0, "effect give @a minecraft:night_vision infinite 0 true");
-        command(5, 0, 0, "kill @e[type=minecraft:slime]");
-        camera(5, 0.5, -55, -91.5, 180, 12);          // центральное святилище с боссом
-        shot(mc, 300, "1_boss");
-        command(5, 0, 0, "kill @e[tag=dnd_crypt_boss]");
-        camera(5, 2.5, -57.5, -107.5, 150, 18);       // саркофаг богини
-        shot(mc, 300, "2_sarcophagus");
-        command(5, 0, 0, "execute positioned 0.5 -60 -103 run dnd goddess sun");
-        camera(5, 0.5, -57.5, -99, 180, 8);
-        shot(mc, 100, "3_goddess");
-        // приём клинка на открытой площадке
-        camera(20, 300.5, -57, 306.5, 180, 22);
-        command(5, 300, 300, "time set 13000");
-        command(10, 300, 300, "item replace entity @a weapon.mainhand with dndmod:blade_flame");
-        shot(mc, 100, "4_blades");
-        // эльфийская столица на деревьях (центр 600, -61, 600)
-        camera(10, 600.5, -5, 470.5, 0, 22);
-        command(100, 600, 511, "dnd city elf");
-        shot(mc, 400, "5_worldtree");
-        camera(10, 656.5, -40, 575.5, 45, 12);
-        shot(mc, 200, "6_treehouses");
-        camera(10, 640.5, -46, 600.5, -90, 15);
-        shot(mc, 100, "7_inside");
-        camera(10, 600.5, -57, 611.5, 180, 5);
-        shot(mc, 100, "8_hall");
-        // казна строится, когда игрок в центре
-        camera(10, 600.5, -61, 627.5, 180, 12);
-        shot(mc, 200, "9_vault");
-        // осада снаружи: центр (600, 600), радиус 84
-        steps.add(new Step(10, () -> server(s -> {
-            ServerPlayer p = s.getPlayerList().getPlayers().get(0);
-            p.setGameMode(GameType.SURVIVAL);
-            p.getAbilities().invulnerable = true;
-            p.teleportTo(s.overworld(), 600.5, -60, 745.5, 180, 0);
-            Rpg.give(p, 20000);
-        })));
-        playerCommand(60, "war attack silvania 120");
-        for (String kind : new String[]{"catapult", "catapult", "ram", "tower"}) playerCommand(3, "war siege " + kind);
-        camera(20, 628.5, -44, 758.5, 138, 30);
-        shot(mc, 40, "10_siege");
-        playerCommand(5, "war charge");
-        shot(mc, 160, "11_storm");
-        playerCommand(10, "war retreat");
-        // восстание в самом городе
-        steps.add(new Step(450, () -> server(s -> {
-            ServerPlayer p = s.getPlayerList().getPlayers().get(0);
-            p.setGameMode(GameType.SURVIVAL);
-            p.teleportTo(s.overworld(), 600.5, -60, 660.5, 180, 0);
-        })));
-        for (int i = 0; i < 4; i++) playerCommand(10, "war agitate silvania");
-        playerCommand(20, "war uprising silvania");
-        camera(60, 612.5, -50, 668.5, 140, 30);
-        shot(mc, 40, "12_uprising");
-        int[] waited = {0};
-        steps.add(new Step(100, () -> {
-            if (War.busy() && waited[0]++ < 100) index--;
-        }));
-        // внутри казны (в плоском мире пол на y=-62)
-        playerCommand(10, "kingdom treasury silvania");
-        camera(40, 600.5, -61, 627.5, 180, 14);
-        shot(mc, 100, "13_vault");
-        steps.add(new Step(5, () -> {
-            net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
-            var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));
-            System.out.println("[dndmod-shots] предметов во вкладке: " + (tab == null ? -1 : tab.getDisplayItems().size()));
-        }));
+        // четыре великие столицы по углам, далеко друг от друга
+        String[] races = {"elf", "dwarf", "demon", "kitsune"};
+        for (int n = 0; n < races.length; n++) {
+            int x = n % 2 == 0 ? 0 : 900, z = n < 2 ? 0 : 900;
+            camera(10, x + 0.5, 120, z + 0.5, 0, 60);
+            command(100, x, z - 239, "dnd city " + races[n]);
+            int[] waited = {0};
+            steps.add(new Step(100, () -> {
+                if (Metropolis.busy() && waited[0]++ < 120) index--;
+            }));
+            camera(20, x + 0.5, 120, z - 270, 0, 32);
+            shot(mc, 500, "city_" + races[n]);
+            camera(10, x + 120.5, -30, z - 190, 30, 20);
+            shot(mc, 200, "street_" + races[n]);
+        }
         steps.add(new Step(60, () -> {
             System.out.println("[dndmod-shots] ГОТОВО");
             mc.stop();

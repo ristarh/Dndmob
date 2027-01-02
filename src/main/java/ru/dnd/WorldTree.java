@@ -182,25 +182,4 @@ class WorldTree {
                     race.names.get(i % race.names.size()), "", 4);
         }
     }
-
-    /** /dnd worldtree: поставить новую столицу эльфов там, где стоишь. */
-    static int command(ServerLevel level, BlockPos here) {
-        BlockPos o = here.offset(0, -1, Cities.radius(true) + 5);
-        State.City old = DndMod.instance.state.cities.remove("elf");
-        if (Build.tooClose(o, Cities.radius(true))) {
-            if (old != null) DndMod.instance.state.cities.put("elf", old);
-            return 0;
-        }
-        Config.Race race = DndMod.instance.config.races.get("elf");
-        Cities.build(level, o, "elf", race, true);
-        Cities.populate(level, o, "elf", race, true);
-        State.City c = new State.City();
-        c.x = o.getX(); c.y = o.getY(); c.z = o.getZ();
-        c.jailZ = Cities.jailDistance(true);
-        c.jailX = Cities.jailX(true);
-        c.r = Cities.radius(true);
-        DndMod.instance.state.cities.put("elf", c);
-        DndMod.instance.state.save(level.getServer());
-        return 1;
-    }
 }

@@ -48,7 +48,9 @@ class Cities {
 
     static void build(ServerLevel level, BlockPos o, String id, Config.Race race, boolean capital) {
         Theme t = theme(id);
-        boolean under = race.place.equals("under"), sky = race.place.equals("sky");
+        // великие столицы всегда стоят на земле
+        boolean great = capital && Metropolis.great(id);
+        boolean under = !great && race.place.equals("under"), sky = !great && race.place.equals("sky");
         int r = radius(capital);
         int ceiling = 26;
         if (capital && id.equals("elf")) {
