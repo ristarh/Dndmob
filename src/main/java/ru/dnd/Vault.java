@@ -63,6 +63,8 @@ class Vault {
     }
 
     static int show(ServerPlayer p, Kingdoms.K k) {
+        State.City city = DndMod.instance.state.cities.get(k.race);
+        if (city != null && Kingdoms.realm().vaults.add(k.id)) build(p.server.overworld(), k, city);
         Kingdoms.say(p, "Казна " + k.title + ": " + Kingdoms.money(gold(k)) + ". Спуск в хранилище — у золотого блока, 30 шагов южнее центра.", ChatFormatting.GOLD);
         if (War.owns(p, k)) {
             Kingdoms.button(p, "[Забрать 50 зол.]", "/kingdom take " + k.id + " 50");

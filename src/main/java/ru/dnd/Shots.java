@@ -197,6 +197,7 @@ public class Shots {
             if (War.busy() && waited[0]++ < 100) index--;
         }));
         // внутри казны (в плоском мире пол на y=-62)
+        playerCommand(10, "kingdom treasury silvania");
         camera(40, 600.5, -61, 627.5, 180, 14);
         shot(mc, 100, "13_vault");
         steps.add(new Step(5, () -> {
