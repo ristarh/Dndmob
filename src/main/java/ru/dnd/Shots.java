@@ -175,7 +175,7 @@ public class Shots {
             p.teleportTo(s.overworld(), 600.5, -60, 745.5, 180, 0);
             Rpg.give(p, 20000);
         })));
-        playerCommand(60, "war attack elf 120");
+        playerCommand(60, "war attack silvania 120");
         for (String kind : new String[]{"catapult", "catapult", "ram", "tower"}) playerCommand(3, "war siege " + kind);
         camera(20, 628.5, -44, 758.5, 138, 30);
         shot(mc, 40, "10_siege");
@@ -188,8 +188,8 @@ public class Shots {
             p.setGameMode(GameType.SURVIVAL);
             p.teleportTo(s.overworld(), 600.5, -60, 660.5, 180, 0);
         })));
-        for (int i = 0; i < 4; i++) playerCommand(10, "war agitate elf");
-        playerCommand(20, "war uprising elf");
+        for (int i = 0; i < 4; i++) playerCommand(10, "war agitate silvania");
+        playerCommand(20, "war uprising silvania");
         camera(60, 612.5, -50, 668.5, 140, 30);
         shot(mc, 40, "12_uprising");
         int[] waited = {0};

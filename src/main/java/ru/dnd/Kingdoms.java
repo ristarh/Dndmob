@@ -148,7 +148,7 @@ class Kingdoms {
 
     // ---------- мелкие помощники ----------
     static K of(String id) {
-        for (K k : K.values()) if (k.id.equals(id)) return k;
+        for (K k : K.values()) if (k.id.equals(id) || k.race.equals(id)) return k;
         return null;
     }
 
