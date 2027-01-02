@@ -142,6 +142,8 @@ class War {
         npc.setCustomName(Component.literal(officer ? "Знаменосец" : side.equals("me") ? "Боец" : "Вражеский боец"));
         npc.setCustomNameVisible(false);
         npc.drill();
+        npc.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(70);
+        npc.setHealth(70);
         ItemStack chest = new ItemStack(Items.LEATHER_CHESTPLATE), legs = new ItemStack(Items.LEATHER_LEGGINGS);
         chest.set(DataComponents.DYED_COLOR, new DyedItemColor(color(side), false));
         legs.set(DataComponents.DYED_COLOR, new DyedItemColor(color(side), false));
