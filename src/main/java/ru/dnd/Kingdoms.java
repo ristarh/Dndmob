@@ -416,6 +416,7 @@ class Kingdoms {
             realm().debt.remove(key(p, k));
             realm().unpaid.remove(key(p, k));
             demands.remove(p.getUUID());
+            realm().refused.remove(key(p, k));
             d.npc.discard();
             say(p, "Сборщик забрал деньги и ушёл.", ChatFormatting.GREEN);
             return 1;
@@ -501,6 +502,7 @@ class Kingdoms {
             npc.setTarget(p);
             squad.add(npc);
         }
+        if (squad.isEmpty()) return;
         raids.put(p.getUUID(), new Raid(k, squad));
         realm().lastRaid.put(key(p, k), day(p));
         say(p, "РЕЙД! " + k.title + " прислала " + squad.size() + " бойцов!", ChatFormatting.DARK_RED);
@@ -572,7 +574,6 @@ class Kingdoms {
         for (K k : K.values()) {
             for (ServerPlayer p : players) {
                 if (r.visit.getOrDefault(key(p, k), day) < day) addGreed(k, 3);
-                r.visit.putIfAbsent(key(p, k), day);
                 if (Rpg.money(p) > 10000) addGreed(k, 10);
                 else if (Rpg.money(p) < 100) addGreed(k, -15);
                 if (r.feud.contains(key(p, k))) addGreed(k, 100);
@@ -580,9 +581,11 @@ class Kingdoms {
         }
         r.discount.clear();
         for (ServerPlayer p : players) {
+            if (p.isCreative() || p.isSpectator()) continue;
             K greediest = null;
             for (K k : K.values()) {
-                if (!state().cities.containsKey(k.race)) continue;
+                // поборы только от тех королевств, где игрок уже бывал
+                if (!state().cities.containsKey(k.race) || !r.visit.containsKey(key(p, k))) continue;
                 int debt = r.debt.getOrDefault(key(p, k), 0);
                 if (debt > settings().debtThresholdGold * 10) collector(p, k, debt * 12 / 10);
                 if (tier(k) == 3 && (greediest == null || greed(k) > greed(greediest))) greediest = k;
@@ -599,10 +602,8 @@ class Kingdoms {
             }
             if (greediest != null) collector(p, greediest, greed(greediest) * 50);
             // плата за защиту Асфодели, даже если не просил
-            if (day % 3 == 0 && state().cities.containsKey(K.ASPHODEL.race)) {
-                int fee = tax(p, K.ASPHODEL, 30);
-                if (Rpg.money(p) >= fee) charge(p, K.ASPHODEL, fee, "плата за защиту");
-                else if (fee > 0) raid(p, K.ASPHODEL);
+            if (day % 3 == 0 && r.visit.containsKey(key(p, K.ASPHODEL))) {
+                charge(p, K.ASPHODEL, tax(p, K.ASPHODEL, 30), "плата за защиту"); // три неоплаты - рейд
             }
         }
         if (day % 7 == 0) {
@@ -723,6 +724,8 @@ class Kingdoms {
     }
 
     private static void death(LivingDeathEvent event) {
+        // убитый правитель вернётся, когда игрок снова придёт в столицу
+        if (event.getEntity() instanceof DndNpc king && king.role.startsWith("king:")) realm().kings.remove(king.role.substring(5));
         if (event.getEntity() instanceof DndNpc npc && npc.role.startsWith("collector:")
                 && event.getSource().getEntity() instanceof ServerPlayer p) {
             K k = of(npc.role.substring("collector:".length()));

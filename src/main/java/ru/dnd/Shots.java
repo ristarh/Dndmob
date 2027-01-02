@@ -140,6 +140,29 @@ public class Shots {
         command(5, 300, 300, "time set 13000");
         command(10, 300, 300, "item replace entity @a weapon.mainhand with dndmod:blade_flame");
         shot(mc, 100, "4_blades");
+        // королевства: Атлантида, команды, король, война, рейд
+        camera(10, 600.5, -36, 545.5, 0, 22);
+        command(100, 600, 565, "kingdom atlantis");
+        shot(mc, 300, "5_atlantis");
+        camera(10, 600.5, -57, 608.5, 180, 8);
+        shot(mc, 100, "6_queen");
+        steps.add(new Step(5, () -> server(s -> {
+            ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+            p.setGameMode(GameType.SURVIVAL);
+            p.getAbilities().invulnerable = true;
+            p.teleportTo(s.overworld(), 600.5, -59, 606.5, 180, 0);
+        })));
+        for (String c : new String[]{"kingdom list", "kingdom info atlantis", "kingdom trade atlantis", "kingdom relations",
+                "kingdom haggle atlantis", "kingdom war valheim asphodel", "kingdom pay atlantis 5", "kingdom buyland atlantis"}) {
+            steps.add(new Step(20, () -> server(s -> s.getCommands().performPrefixedCommand(
+                    s.getPlayerList().getPlayers().get(0).createCommandSourceStack().withPermission(4), c))));
+        }
+        steps.add(new Step(40, () -> {
+            mc.options.hideGui = false;
+            mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen(""));
+        }));
+        steps.add(new Step(40, () -> Screenshot.grab(mc.gameDirectory, "7_chat.png", mc.getMainRenderTarget(), message -> {})));
+        steps.add(new Step(10, () -> mc.setScreen(null)));
         steps.add(new Step(5, () -> {
             net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
             var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));
