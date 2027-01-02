@@ -89,8 +89,17 @@ public class Shots {
     }
 
     private static void playerCommand(int wait, String command) {
-        steps.add(new Step(wait, () -> server(s -> s.getCommands().performPrefixedCommand(
-                s.getPlayerList().getPlayers().get(0).createCommandSourceStack().withPermission(4), command))));
+        steps.add(new Step(wait, () -> server(s -> {
+            ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+            try {
+                int result = s.getCommands().getDispatcher().execute(command, p.createCommandSourceStack().withPermission(4));
+                System.out.println("[dndmod-shots] " + command + " -> " + result + ", режим " + p.gameMode.getGameModeForPlayer()
+                        + ", место " + p.blockPosition().toShortString() + ", монеты " + Rpg.money(p) + ", бой " + War.busy());
+            } catch (Throwable e) {
+                System.out.println("[dndmod-shots] ОШИБКА команды " + command + ": " + e);
+                e.printStackTrace();
+            }
+        })));
     }
 
     private static void shot(Minecraft mc, int wait, String name) {
@@ -156,7 +165,7 @@ public class Shots {
         camera(10, 600.5, -57, 611.5, 180, 5);
         shot(mc, 100, "8_hall");
         // казна строится, когда игрок в центре
-        camera(10, 600.5, -70, 627.5, 180, 15);
+        camera(10, 600.5, -61, 627.5, 180, 12);
         shot(mc, 200, "9_vault");
         // осада снаружи: центр (600, 600), радиус 84
         steps.add(new Step(10, () -> server(s -> {
@@ -164,7 +173,7 @@ public class Shots {
             p.setGameMode(GameType.SURVIVAL);
             p.getAbilities().invulnerable = true;
             p.teleportTo(s.overworld(), 600.5, -60, 745.5, 180, 0);
-            Rpg.give(p, 40000);
+            Rpg.give(p, 20000);
         })));
         playerCommand(60, "war attack elf 120");
         for (String kind : new String[]{"catapult", "catapult", "ram", "tower"}) playerCommand(3, "war siege " + kind);

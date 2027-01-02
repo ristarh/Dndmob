@@ -462,6 +462,16 @@ class Cities {
                               String name, String persona, int roam) {
         DndNpc npc = DndMod.NPC.create(level);
         if (npc == null) return;
+        // если на этом месте ствол или стена, отходим в сторону
+        search:
+        for (int d = 0; d <= 8; d++) for (int[] way : new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}) {
+            BlockPos at = pos.offset(way[0] * d, 0, way[1] * d);
+            if (level.getBlockState(at).getCollisionShape(level, at).isEmpty()
+                    && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty()) {
+                pos = at;
+                break search;
+            }
+        }
         npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
         double height = race.height * (0.96 + level.random.nextDouble() * 0.08);
         npc.setup(id, look, name, persona, height);

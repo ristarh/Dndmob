@@ -21,7 +21,7 @@ class Vault {
     private static final Random random = new Random();
 
     /** Пол хранилища. */
-    static BlockPos floor(State.City c) { return new BlockPos(c.x, c.y - 10, c.z + 22); }
+    static BlockPos floor(State.City c) { return new BlockPos(c.x, Math.max(-62, c.y - 10), c.z + 22); }
 
     static int gold(Kingdoms.K k) { return Kingdoms.realm().treasury.getOrDefault(k.id, 5000); }
 
@@ -49,13 +49,15 @@ class Vault {
         Royal.place(level, o.offset(0, 3, -6), Royal.emblem, Direction.SOUTH);
         for (int x : new int[]{-5, 5}) for (int z : new int[]{-5, 0, 5}) set(level, o.offset(x, 5, z), Blocks.SHROOMLIGHT);
         for (int x : new int[]{-6, 6}) Royal.place(level, o.offset(x, 3, 4), Royal.weapons[0], x < 0 ? Direction.EAST : Direction.WEST);
+        int depth = c.y - o.getY();
+        if (depth < 8) box(level, o, -1, 1, 7, 1, 3, 7, Blocks.AIR);     // мелкий грунт: казна с дверью на поверхности
         // спуск по лестнице с поверхности
-        for (int y = 1; y <= 10; y++) {
+        for (int y = 1; y <= depth && depth >= 8; y++) {
             set(level, o.offset(0, y, 8), Blocks.DEEPSLATE_BRICKS);
             level.setBlock(o.offset(0, y, 7), Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH), 2);
         }
-        set(level, o.offset(0, 11, 8), Blocks.GOLD_BLOCK);
-        set(level, o.offset(0, 12, 8), Blocks.LANTERN);
+        set(level, o.offset(0, Math.max(7, depth + 1), 8), Blocks.GOLD_BLOCK);
+        set(level, o.offset(0, Math.max(8, depth + 2), 8), Blocks.LANTERN);
         String race = k == Kingdoms.K.ATLANTIS ? "elf" : k.race;
         for (int x : new int[]{-2, 2}) Build.person(level, o.offset(x, 1, 3), race, 6, "Хранитель казны", "", 3);
     }

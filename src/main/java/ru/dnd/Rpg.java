@@ -100,7 +100,13 @@ class Rpg {
     }
 
     static void give(ServerPlayer p, int amount) {
-        if (amount / 10 > 0) p.getInventory().placeItemBackInInventory(new ItemStack(gold, amount / 10));
+        // стопками: иначе лишнее падает на землю одной кучей в тысячи монет и ломает сохранение
+        for (int left = amount / 10; left > 0; ) {
+            ItemStack stack = new ItemStack(gold, left);
+            stack.setCount(Math.min(left, stack.getMaxStackSize()));
+            left -= stack.getCount();
+            p.getInventory().placeItemBackInInventory(stack);
+        }
         if (amount % 10 > 0) p.getInventory().placeItemBackInInventory(new ItemStack(silver, amount % 10));
     }
 
