@@ -188,6 +188,11 @@ public class DndMod {
             Rpg.registerItems(event);
             Familiars.registerContent(event);
             Royal.register(event);
+            event.register(Registries.ENTITY_TYPE, id("siege"), () -> {
+                Siege.TYPE = EntityType.Builder.<Siege>of(Siege::new, MobCategory.MISC).sized(2.5f, 3f)
+                        .clientTrackingRange(10).updateInterval(1).build("siege");
+                return Siege.TYPE;
+            });
             event.register(Registries.ENTITY_TYPE, id("wagon"), () -> {
                 Wagon.TYPE = EntityType.Builder.<Wagon>of(Wagon::new, MobCategory.MISC).sized(1.8f, 1.6f)
                         .passengerAttachments(1.15f).updateInterval(1).build("wagon");
@@ -210,6 +215,18 @@ public class DndMod {
         Catacombs.register();
         Kingdoms.register();
         War.register();
+        Vault.register();
+
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> event.getDispatcher().register(
+                Commands.literal("dnd").then(Commands.literal("worldtree").requires(s -> s.hasPermission(2)).executes(c -> {
+                    var source = c.getSource();
+                    if (WorldTree.command(source.getLevel(), BlockPos.containing(source.getPosition())) == 0) {
+                        source.sendFailure(Component.literal("Тут тесно, отойди подальше от построек."));
+                        return 0;
+                    }
+                    source.sendSuccess(() -> Component.literal("Мировое древо выросло: /dnd tp elf"), false);
+                    return 1;
+                }))));
 
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); Familiars.reset(); Kingdoms.reset(); War.reset(); Mana.reset(); });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> state.save(event.getServer()));
@@ -516,6 +533,8 @@ public class DndMod {
         StringBuilder system = new StringBuilder()
                 .append("Ты персонаж ролевой игры в стиле аниме-фэнтези и DnD внутри Minecraft. Мир: ").append(config.world)
                 .append("\nТы: ").append(talk.npc.getName().getString()).append(". ").append(talk.npc.persona)
+                .append(Kingdoms.of(talk.npc) != null && War.owns(player, Kingdoms.of(talk.npc))
+                        ? " Твой собеседник — твой король, обращайся к нему почтительно." : "")
                 .append(talk.npc.owner.isEmpty() ? "" : " Ты спутник в отряде игрока.")
                 .append("\nНарод: ").append(r.title).append(". Дом: ").append(r.city).append(", правит ").append(r.ruler)
                 .append(". Поселение народа: ").append(r.village).append(".\nЦенности: ").append(r.values).append("\nМанера речи: ").append(r.speech)

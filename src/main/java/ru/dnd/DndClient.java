@@ -27,6 +27,7 @@ public class DndClient {
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
             event.registerEntityRenderer(DndMod.NPC, NpcRenderer::new);
             event.registerEntityRenderer(Wagon.TYPE, WagonRenderer::new);
+            event.registerEntityRenderer(Siege.TYPE, SiegeRenderer::new);
             event.registerEntityRenderer(Familiars.BEAST, BeastRenderer::new);
         });
     }

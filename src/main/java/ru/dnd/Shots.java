@@ -145,51 +145,48 @@ public class Shots {
         command(5, 300, 300, "time set 13000");
         command(10, 300, 300, "item replace entity @a weapon.mainhand with dndmod:blade_flame");
         shot(mc, 100, "4_blades");
-        // королевства: Атлантида, команды, король, война, рейд
-        camera(10, 600.5, -36, 545.5, 0, 22);
-        command(100, 600, 565, "kingdom atlantis");
-        shot(mc, 300, "5_atlantis");
-        camera(10, 600.5, -57, 608.5, 180, 8);
-        shot(mc, 100, "6_queen");
-        steps.add(new Step(5, () -> server(s -> {
-            ServerPlayer p = s.getPlayerList().getPlayers().get(0);
-            p.setGameMode(GameType.SURVIVAL);
-            p.getAbilities().invulnerable = true;
-            p.teleportTo(s.overworld(), 600.5, -59, 606.5, 180, 0);
-        })));
-        for (String c : new String[]{"kingdom list", "kingdom info atlantis", "kingdom trade atlantis", "kingdom relations",
-                "kingdom haggle atlantis", "kingdom war valheim asphodel", "kingdom pay atlantis 5", "kingdom buyland atlantis"}) {
-            steps.add(new Step(20, () -> server(s -> s.getCommands().performPrefixedCommand(
-                    s.getPlayerList().getPlayers().get(0).createCommandSourceStack().withPermission(4), c))));
-        }
-        steps.add(new Step(40, () -> {
-            mc.options.hideGui = false;
-            mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen(""));
-        }));
-        steps.add(new Step(40, () -> Screenshot.grab(mc.gameDirectory, "7_chat.png", mc.getMainRenderTarget(), message -> {})));
-        steps.add(new Step(10, () -> mc.setScreen(null)));
-        // война: 200 против 150 у стен Атлантиды (центр 600, 600)
+        // эльфийская столица на деревьях (центр 600, -61, 600)
+        camera(10, 600.5, -5, 470.5, 0, 22);
+        command(100, 600, 511, "dnd city elf");
+        shot(mc, 400, "5_worldtree");
+        camera(10, 656.5, -40, 575.5, 45, 12);
+        shot(mc, 200, "6_treehouses");
+        camera(10, 640.5, -46, 600.5, -90, 15);
+        shot(mc, 100, "7_inside");
+        camera(10, 600.5, -57, 611.5, 180, 5);
+        shot(mc, 100, "8_hall");
+        // казна строится, когда игрок в центре
+        camera(10, 600.5, -70, 627.5, 180, 15);
+        shot(mc, 200, "9_vault");
+        // осада снаружи: центр (600, 600), радиус 84
         steps.add(new Step(10, () -> server(s -> {
             ServerPlayer p = s.getPlayerList().getPlayers().get(0);
             p.setGameMode(GameType.SURVIVAL);
             p.getAbilities().invulnerable = true;
-            p.teleportTo(s.overworld(), 600.5, -60, 695.5, 180, 0);
-            Rpg.give(p, 20000);
+            p.teleportTo(s.overworld(), 600.5, -60, 745.5, 180, 0);
+            Rpg.give(p, 40000);
         })));
-        playerCommand(40, "war attack atlantis 200");
-        camera(60, 625.5, -38, 700.5, 130, 32);
-        shot(mc, 100, "8_armies");
+        playerCommand(60, "war attack elf 120");
+        for (String kind : new String[]{"catapult", "catapult", "ram", "tower"}) playerCommand(3, "war siege " + kind);
+        camera(20, 628.5, -44, 758.5, 138, 30);
+        shot(mc, 40, "10_siege");
         playerCommand(5, "war charge");
-        camera(100, 622.5, -48, 682.5, 110, 30);
-        shot(mc, 60, "9_battle");
-        steps.add(new Step(5, () -> server(s -> System.out.println("[dndmod-shots] тик сервера в бою, мс: "
-                + s.getAverageTickTimeNanos() / 1000000.0))));
+        shot(mc, 160, "11_storm");
+        playerCommand(10, "war retreat");
+        // восстание в самом городе
+        steps.add(new Step(450, () -> server(s -> {
+            ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+            p.setGameMode(GameType.SURVIVAL);
+            p.teleportTo(s.overworld(), 600.5, -60, 660.5, 180, 0);
+        })));
+        for (int i = 0; i < 4; i++) playerCommand(10, "war agitate elf");
+        playerCommand(20, "war uprising elf");
+        camera(60, 612.5, -50, 668.5, 140, 30);
+        shot(mc, 40, "12_uprising");
         int[] waited = {0};
         steps.add(new Step(100, () -> {
-            if (War.busy() && waited[0]++ < 150) index--;
+            if (War.busy() && waited[0]++ < 100) index--;
         }));
-        camera(20, 598.5, -50, 630.5, 180, -8);
-        shot(mc, 200, "10_flag");
         steps.add(new Step(5, () -> {
             net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
             var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));

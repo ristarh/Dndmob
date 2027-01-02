@@ -51,6 +51,16 @@ class Cities {
         boolean under = race.place.equals("under"), sky = race.place.equals("sky");
         int r = radius(capital);
         int ceiling = 26;
+        if (capital && id.equals("elf")) {
+            Build.ground(level, o, r, t.floor, 80);
+            WorldTree.build(level, o);
+            shop(level, o.offset(-21, 0, 10), 1, t, "smithy");
+            shop(level, o.offset(21, 0, 10), -1, t, "weapons");
+            shop(level, o.offset(-21, 0, -10), 1, t, "alchemy");
+            shop(level, o.offset(21, 0, -10), -1, t, "magic");
+            jailCell(level, o.offset(jailX(true), 0, -jailDistance(true)), 3, t);
+            return;
+        }
         Build.ground(level, o, r, t.floor, ceiling);
 
         // мостовые: главный крест и кольцевые улицы

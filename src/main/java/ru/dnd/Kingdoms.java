@@ -102,6 +102,9 @@ class Kingdoms {
         Map<String, Integer> taxLevel = new HashMap<>();
         Map<String, Integer> captives = new HashMap<>();
         Map<String, String> sabotage = new HashMap<>();
+        Map<String, Integer> treasury = new HashMap<>();
+        Map<String, Integer> discontent = new HashMap<>();  // "игрок|королевство"
+        Set<String> vaults = new HashSet<>();
     }
 
     private static Settings settings;
@@ -226,6 +229,7 @@ class Kingdoms {
     private static void charge(ServerPlayer p, K k, int amount, String what) {
         if (amount <= 0) return;
         if (Rpg.money(p) >= amount && Rpg.take(p, amount)) {
+            Vault.add(k, amount);
             say(p, k.title + ": " + what + " — " + money(amount), ChatFormatting.GOLD);
             return;
         }
@@ -338,6 +342,7 @@ class Kingdoms {
         int cost = price(p, k, false) * count;
         if (!Rpg.take(p, cost)) return 0;
         p.getInventory().placeItemBackInInventory(new ItemStack(k.item, count));
+        Vault.add(k, cost);
         say(p, "Куплено: " + k.resource + " x" + count + " за " + money(cost), ChatFormatting.GREEN);
         realm().discount.remove(key(p, k));
         double[] rate = {0, 0.05, 0.15, 0.25};
@@ -679,7 +684,8 @@ class Kingdoms {
                 State.City c = state().cities.get(k.race);
                 if (c == null) continue;
                 double away = Math.max(Math.abs(p.getX() - c.x), Math.abs(p.getZ() - c.z));
-                if (away < 50 && !r.kings.contains(k.id)) king(level, k, c);
+                if (away < 50 && !r.kings.contains(k.id) && !War.owns(p, k)) king(level, k, c);
+                if (away < 50 && r.vaults.add(k.id)) Vault.build(level, k, c);
                 if (away > c.r) {
                     inside.remove(key(p, k));
                     continue;
@@ -817,6 +823,7 @@ class Kingdoms {
     private static int list(ServerPlayer p) {
         say(p, "— Королевства —", ChatFormatting.GOLD);
         for (K k : K.values()) {
+            if (k == K.ATLANTIS && !state().cities.containsKey(k.race)) continue;
             say(p, k.id + " — " + k.title + ": " + rank(rep(p, k)) + " (" + rep(p, k) + "), жадность " + greed(k)
                     + (state().cities.containsKey(k.race) ? "" : ", столица ещё не построена"), ChatFormatting.WHITE);
         }
@@ -832,6 +839,8 @@ class Kingdoms {
         say(p, "Репутация " + rep(p, k) + " (" + rank(rep(p, k)) + "), долг " + money(realm().debt.getOrDefault(key(p, k), 0)), ChatFormatting.WHITE);
         button(p, "[Торговля]", "/kingdom trade " + k.id);
         button(p, "[Купить участок]", "/kingdom buyland " + k.id);
+        button(p, "[Казна]", "/kingdom treasury " + k.id);
+        button(p, "[Мутить народ против короля]", "/war agitate " + k.id);
         return 1;
     }
 
@@ -851,6 +860,12 @@ class Kingdoms {
 
     private static void commands(RegisterCommandsEvent event) {
         var root = Commands.literal("kingdom")
+                .then(Commands.literal("treasury").then(name().executes(c -> run(c, (p, k, s) -> Vault.show(p, k)))))
+                .then(Commands.literal("rob").then(name().executes(c -> run(c, (p, k, s) -> Vault.rob(p, k)))))
+                .then(Commands.literal("take").then(name().then(Commands.argument("gold", IntegerArgumentType.integer(1))
+                        .executes(c -> run(c, (p, k, s) -> Vault.take(p, k, IntegerArgumentType.getInteger(c, "gold")))))))
+                .then(Commands.literal("donate").then(name().then(Commands.argument("gold", IntegerArgumentType.integer(1, 100000))
+                        .executes(c -> run(c, (p, k, s) -> Vault.donate(p, k, IntegerArgumentType.getInteger(c, "gold")))))))
                 .then(Commands.literal("list").executes(c -> list(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("relations").executes(c -> relations(c.getSource().getPlayerOrException())))
                 .then(Commands.literal("refuse").executes(c -> refuse(c.getSource().getPlayerOrException())))

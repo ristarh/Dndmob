@@ -21,6 +21,10 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.DyedItemColor;
@@ -47,6 +51,7 @@ class War {
         int row, column;
         boolean rolled;
         double holdX, holdZ;
+        boolean archer;
     }
 
     private static class Battle {
@@ -58,6 +63,8 @@ class War {
         int order = FOLLOW, age, captured, over, mineTotal, foeTotal;
         double x, z, dirX, dirZ;
         ServerBossEvent bar;
+        DndNpc king;
+        final List<Siege> engines = new ArrayList<>();
     }
 
     private static final Map<UUID, Battle> battles = new HashMap<>();
@@ -134,8 +141,21 @@ class War {
         return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
     }
 
+    private static Integer street;                 // высота улиц на время городского боя
+
+    private static int spot(ServerLevel level, double x, double z) {
+        if (street != null) {
+            for (int y = street; y < street + 5; y++) {
+                BlockPos at = BlockPos.containing(x, y, z);
+                if (level.getBlockState(at).getCollisionShape(level, at).isEmpty()
+                        && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty()) return y;
+            }
+        }
+        return ground(level, x, z);
+    }
+
     private static Soldier soldier(ServerLevel level, String side, String race, double x, double z, boolean cavalry, int number) {
-        int y = ground(level, x, z);
+        int y = spot(level, x, z);
         boolean officer = number % 25 == 0;
         DndNpc npc = Build.person(level, BlockPos.containing(x, y, z), race, 3 + number % 2, "", "war:" + side, 0);
         if (npc == null) return null;
@@ -154,6 +174,9 @@ class War {
         for (EquipmentSlot slot : EquipmentSlot.values()) npc.setDropChance(slot, 0);
         Soldier s = new Soldier();
         s.npc = npc;
+        // задние ряды - лучники
+        s.archer = !cavalry && !officer && number % 4 == 1;
+        if (s.archer) npc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
         if (cavalry) {
             Horse horse = EntityType.HORSE.create(level);
             if (horse != null) {
@@ -171,7 +194,7 @@ class War {
     /** Строй: 20 в ряд, конница по краям первых рядов. */
     private static void army(ServerLevel level, List<Soldier> into, String side, String race, int count,
                              double x, double z, double dirX, double dirZ) {
-        int cavalry = count / 4;
+        int cavalry = street == null ? count / 4 : 0;
         for (int i = 0; i < count; i++) {
             int row = i / 20, column = i % 20;
             boolean rider = i < cavalry * 4 && (column < 2 || column >= 18 || row == 0 && i % 2 == 0);
@@ -210,6 +233,11 @@ class War {
         b.bar = new ServerBossEvent(Component.literal("Битва за " + k.title), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
         b.bar.addPlayer(p);
         battles.put(p.getUUID(), b);
+        if (street == null) {
+            // у защитников свои катапульты
+            engine(level, b, Siege.CATAPULT, k.id, 52, -10);
+            engine(level, b, Siege.CATAPULT, k.id, 52, 10);
+        }
         level.playSound(null, p.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.PLAYERS, 8f, 1f);
         Kingdoms.say(p, (revolt ? "РЕВОЛЮЦИЯ! " : "К БОЮ! ") + b.mine.size() + " против " + b.foes.size() + ". Командуй:", ChatFormatting.GOLD);
         orders(p);
@@ -220,6 +248,9 @@ class War {
         Kingdoms.button(p, "[За мной]", "/war follow");
         Kingdoms.button(p, "[Держать строй]", "/war hold");
         Kingdoms.button(p, "[Отступаем]", "/war retreat");
+        Kingdoms.button(p, "[Катапульта: 30 зол.]", "/war siege catapult");
+        Kingdoms.button(p, "[Таран: 20 зол.]", "/war siege ram");
+        Kingdoms.button(p, "[Осадная башня: 40 зол.]", "/war siege tower");
     }
 
     private static int attack(ServerPlayer p, Kingdoms.K k, int count) {
@@ -267,6 +298,70 @@ class War {
         return 1;
     }
 
+    // ---------- восстание изнутри ----------
+    private static int agitate(ServerPlayer p, Kingdoms.K k) {
+        if (owns(p, k)) return 0;
+        State.City c = DndMod.instance.state.cities.get(k.race);
+        if (c == null || Math.hypot(c.x - p.getX(), c.z - p.getZ()) > c.r) {
+            Kingdoms.say(p, "Народ мутят в самой столице: приди в неё.", ChatFormatting.YELLOW);
+            return 0;
+        }
+        int now = realm().discontent.getOrDefault(key(p, k), 0);
+        if (now < 100) {
+            if (!Rpg.take(p, 200)) return 0;
+            now = Math.min(100, now + 25 + random.nextInt(15));
+            realm().discontent.put(key(p, k), now);
+            if (random.nextInt(5) == 0) {
+                World.addReputation(p, k.race, -15);
+                Kingdoms.say(p, "Тебя заметил королевский шпион. Репутация -15.", ChatFormatting.RED);
+            }
+        }
+        Kingdoms.say(p, "Недовольство в " + k.title + ": " + now + "/100", ChatFormatting.LIGHT_PURPLE);
+        if (now >= 100) Kingdoms.button(p, "[ПОДНЯТЬ ВОССТАНИЕ!]", "/war uprising " + k.id);
+        else Kingdoms.button(p, "[Ещё листовок и речей: 20 зол.]", "/war agitate " + k.id);
+        return 1;
+    }
+
+    private static int uprising(ServerPlayer p, Kingdoms.K k) {
+        State.City c = DndMod.instance.state.cities.get(k.race);
+        if (c == null || owns(p, k) || battles.containsKey(p.getUUID()) || p.isSpectator()
+                || realm().discontent.getOrDefault(key(p, k), 0) < 100) return 0;
+        double dx = c.x - p.getX(), dz = c.z - p.getZ(), d = Math.hypot(dx, dz);
+        if (d > c.r) {
+            Kingdoms.say(p, "Восстание начинается в столице.", ChatFormatting.YELLOW);
+            return 0;
+        }
+        if (d < 1) { dx = 0; dz = -1; d = 1; }
+        realm().discontent.remove(key(p, k));
+        ServerLevel level = p.serverLevel();
+        // мирный правитель уходит с площади: теперь он на поле боя
+        level.getEntitiesOfClass(DndNpc.class, p.getBoundingBox().inflate(120), n -> n.role.equals("king:" + k.id)).forEach(DndNpc::discard);
+        realm().kings.add(k.id);
+        street = c.y + 1;
+        start(p, k, 60, 35, false, dx / d, dz / d);
+        Battle b = battles.get(p.getUUID());
+        double kx = p.getX() + dx / d * 30, kz = p.getZ() + dz / d * 30;
+        Soldier king = soldier(level, k.id, race(k), kx, kz, false, 3);
+        if (king != null) {
+            king.archer = false;
+            king.holdX = kx;
+            king.holdZ = kz;
+            king.npc.setCustomName(Component.literal(k.king).withStyle(ChatFormatting.GOLD));
+            king.npc.setCustomNameVisible(true);
+            king.npc.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+            king.npc.getAttribute(Attributes.MAX_HEALTH).setBaseValue(250);
+            king.npc.getAttribute(Attributes.SCALE).setBaseValue(1.4);
+            king.npc.setHealth(250);
+            king.rolled = true;
+            b.foes.add(king);
+            b.king = king.npc;
+        }
+        street = null;
+        b.order = CHARGE;
+        Kingdoms.say(p, "ВОССТАНИЕ! Свергни: " + k.king, ChatFormatting.RED);
+        return 1;
+    }
+
     // ---------- бой ----------
     private static boolean fighting(Soldier s) { return s.npc.isAlive() && s.npc.mood() == DndNpc.CALM; }
 
@@ -275,12 +370,21 @@ class War {
         int order = ours ? b.order : b.order == CHARGE || b.age > 600 || b.revolt ? CHARGE : HOLD;
         double reach = order == CHARGE ? 96 : order == HOLD ? 6 : 10;
         if (!ours && order == HOLD) reach = 24;
+        if (s.archer) reach = Math.max(reach, 32);
         DndNpc foe = null;
         double best = reach * reach;
         for (Soldier e : enemies) {
             if (!fighting(e)) continue;
             double d = npc.distanceToSqr(e.npc);
             if (d < best) { best = d; foe = e.npc; }
+        }
+        if (foe != null && s.archer && npc.distanceToSqr(foe) > 16) {
+            // стреляет с места, в рукопашную не лезет
+            npc.setTarget(null);
+            npc.getNavigation().stop();
+            npc.getLookControl().setLookAt(foe, 60, 60);
+            if (b.age % 40 < 10 && npc.hasLineOfSight(foe)) shoot(npc, foe.position().add(0, 1, 0), npc.getEyePosition());
+            return;
         }
         if (foe != null) {
             npc.setTarget(foe);
@@ -300,6 +404,64 @@ class War {
         }
         if (npc.distanceToSqr(x, npc.getY(), z) > 6 && npc.getNavigation().isDone()) {
             npc.getNavigation().moveTo(x, ground(p.serverLevel(), x, z), z, order == CHARGE ? 1.3 : 1.1);
+        }
+    }
+
+    private static void shoot(DndNpc archer, net.minecraft.world.phys.Vec3 target, net.minecraft.world.phys.Vec3 from) {
+        Arrow arrow = new Arrow(archer.level(), archer, new ItemStack(Items.ARROW), null);
+        arrow.setPos(from.x, from.y, from.z);
+        double dx = target.x - from.x, dz = target.z - from.z;
+        arrow.shoot(dx, target.y - from.y + Math.hypot(dx, dz) * 0.14, dz, 1.6f, 5f);
+        arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+        archer.level().addFreshEntity(arrow);
+        archer.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+    }
+
+    // ---------- осадные орудия ----------
+    private static Siege engine(ServerLevel level, Battle b, int kind, String side, double forward, double across) {
+        double x = b.x + b.dirX * forward - b.dirZ * across, z = b.z + b.dirZ * forward + b.dirX * across;
+        double dir = side.equals("me") ? 1 : -1;
+        Siege e = Siege.spawn(level, kind, side, x, spot(level, x, z), z, (float) Math.toDegrees(Math.atan2(-b.dirX * dir, b.dirZ * dir)));
+        if (e != null) b.engines.add(e);
+        return e;
+    }
+
+    private static int siege(ServerPlayer p, String kind) {
+        Battle b = battles.get(p.getUUID());
+        if (b == null || b.over > 0) return 0;
+        int type = kind.equals("ram") ? Siege.RAM : kind.equals("tower") ? Siege.TOWER : Siege.CATAPULT;
+        int cost = type == Siege.CATAPULT ? 300 : type == Siege.RAM ? 200 : 400;
+        long same = b.engines.stream().filter(e -> e.side.equals("me") && e.kind() == type).count();
+        if (same >= 4 || !Rpg.take(p, cost)) return 0;
+        double across = type == Siege.CATAPULT ? (same % 2 == 0 ? -1 : 1) * (8 + same * 4) : type == Siege.RAM ? same * 6 : -20 - same * 7;
+        engine(p.serverLevel(), b, type, "me", type == Siege.CATAPULT ? -12 : 4, across);
+        return 1;
+    }
+
+    private static DndNpc target(List<Soldier> enemies) {
+        List<Soldier> alive = enemies.stream().filter(War::fighting).toList();
+        return alive.isEmpty() ? null : alive.get(random.nextInt(alive.size())).npc;
+    }
+
+    private static void engines(Battle b) {
+        for (Siege e : b.engines) {
+            if (!e.isAlive()) continue;
+            boolean ours = e.side.equals("me");
+            DndNpc foe = target(ours ? b.foes : b.mine);
+            if (foe == null) continue;
+            if (e.kind() == Siege.CATAPULT && (b.age + e.getId() * 17) % 120 == 0 && e.distanceToSqr(foe) > 100) {
+                e.throwAt(foe.position());
+            } else if (e.kind() == Siege.RAM || e.kind() == Siege.TOWER) {
+                if (b.order == CHARGE) e.roll(b.x + b.dirX * 70, b.z + b.dirZ * 70);
+                // стрелки на верхней площадке башни
+                if (e.kind() == Siege.TOWER && b.age % 25 == 0 && e.distanceToSqr(foe) < 40 * 40) {
+                    for (Soldier s : b.mine) {
+                        if (!s.archer || !fighting(s)) continue;
+                        shoot(s.npc, foe.position().add(0, 1, 0), e.position().add(0, 11, 0));
+                        break;
+                    }
+                }
+            }
         }
     }
 
@@ -334,6 +496,7 @@ class War {
             return;
         }
         b.age++;
+        engines(b);
         // каждый боец думает раз в 10 тиков, по очереди
         for (List<Soldier> side : List.of(b.mine, b.foes)) {
             boolean ours = side == b.mine;
@@ -348,7 +511,8 @@ class War {
         long mine = b.mine.stream().filter(War::fighting).count(), foes = b.foes.stream().filter(War::fighting).count();
         b.bar.setName(Component.literal("Битва за " + b.enemy.title + ": наши " + mine + " — враги " + foes + ", пленных " + b.captured));
         b.bar.setProgress((float) Math.min(1, foes / (double) b.foeTotal));
-        if (foes <= b.foeTotal / 20) finish(b, p, true);
+        if (b.king != null && (!b.king.isAlive() || b.king.mood() != DndNpc.CALM)) finish(b, p, true);
+        else if (foes <= b.foeTotal / 20) finish(b, p, true);
         else if (mine <= b.mineTotal / 20 || b.age > 12000) finish(b, p, false);
     }
 
@@ -366,6 +530,11 @@ class War {
             }
         }
         ServerLevel level = p.serverLevel();
+        if (victory && b.king != null) {
+            realm().kings.remove(k.id);
+            p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Да здравствует король!").withStyle(ChatFormatting.GOLD)));
+            p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(k.title + " теперь твоя")));
+        }
         if (victory) {
             realm().occupied.put(k.id, me(p));
             realm().unrest.put(k.id, b.revolt ? 30 : 10);
@@ -382,6 +551,7 @@ class War {
             if (b.captured > 0) prisoners(p, k);
             Kingdoms.button(p, "[Управлять землёй]", "/war rule " + k.id);
         } else {
+            if (b.king != null) realm().kings.remove(k.id);
             if (b.revolt) {
                 realm().occupied.remove(k.id);
                 flag(level, k, k.id);
@@ -393,6 +563,7 @@ class War {
 
     private static void clear(Battle b) {
         b.bar.removeAllPlayers();
+        b.engines.forEach(e -> e.discard());
         for (List<Soldier> side : List.of(b.mine, b.foes)) {
             for (Soldier s : side) {
                 if (s.horse != null) s.horse.discard();
@@ -590,6 +761,11 @@ class War {
                     realm().taxLevel.put(k.id, IntegerArgumentType.getInteger(c, "level"));
                     return rule(p, k);
                 })));
+        event.getDispatcher().register(Commands.literal("war")
+                .then(Commands.literal("agitate").then(name(War::agitate)))
+                .then(Commands.literal("uprising").then(name(War::uprising)))
+                .then(Commands.literal("siege").then(Commands.argument("kind", StringArgumentType.word())
+                        .executes(c -> siege(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "kind"))))));
         var sabotage = Commands.literal("sabotage").then(name((p, k) -> { sabotageMenu(p, k); return 1; })
                 .then(Commands.argument("kind", StringArgumentType.word()).executes(c -> {
                     Kingdoms.K k = Kingdoms.of(StringArgumentType.getString(c, "name"));
@@ -626,6 +802,11 @@ class War {
     static void register() {
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> commands(event));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> tick(event.getServer()));
+        // стрелы не бьют своих
+        NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent event) -> {
+            if (event.getEntity() instanceof DndNpc victim && event.getSource().getEntity() instanceof DndNpc attacker
+                    && victim.role.startsWith("war:") && victim.role.equals(attacker.role)) event.setCanceled(true);
+        });
         // после перезахода недобитые армии не остаются в мире
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) -> {
             if (event.loadedFromDisk() && (event.getEntity() instanceof DndNpc npc && npc.role.startsWith("war:")
