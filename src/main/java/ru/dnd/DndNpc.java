@@ -116,7 +116,7 @@ public class DndNpc extends PathfinderMob {
 
     /** Обычная жизнь: здороваются, болтают, колдуют для себя, ночью идут домой. */
     private void live() {
-        if (tickCount % 40 != 0 || mood() != CALM || getTarget() != null || !owner.isEmpty()) return;
+        if (tickCount % 40 != 0 || mood() != CALM || getTarget() != null || !owner.isEmpty() || role.startsWith("war:")) return;
         long now = level().getGameTime();
         Player player = level().getNearestPlayer(this, 5);
         if (player instanceof ServerPlayer sp && !sp.isSpectator() && now - greeted > 1200 && hasLineOfSight(sp)) {
@@ -213,6 +213,25 @@ public class DndNpc extends PathfinderMob {
                 : choice == SURRENDER ? "бросает оружие: Я сдаюсь! Твоя взяла."
                 : "кричит и убегает: Нет-нет-нет! Отстань!";
         player.sendSystemMessage(Component.literal(getName().getString() + " " + cry).withStyle(ChatFormatting.RED));
+    }
+
+    /** Солдат: не гуляет и не глазеет, только плавает и дерётся. */
+    void drill() {
+        goalSelector.removeAllGoals(goal -> true);
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.2, true));
+        clearRestriction();
+    }
+
+    /** Сдаётся в плен на поле боя. */
+    void surrender() {
+        broken = true;
+        entityData.set(MOOD, SURRENDER);
+        moodTicks = 100000;
+        setTarget(null);
+        getNavigation().stop();
+        goalSelector.removeAllGoals(goal -> true);
+        clearRestriction();
     }
 
     /** Возвращает NPC в обычное состояние. */

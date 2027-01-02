@@ -97,6 +97,11 @@ class Kingdoms {
         String war, blockade, marriage;                     // "a|b" или id
         long warStart, warEnd, nextWar, day;
         Set<String> warAnswered = new HashSet<>();
+        Map<String, String> occupied = new HashMap<>();     // королевство -> "me:игрок" или королевство-захватчик
+        Map<String, Integer> unrest = new HashMap<>();
+        Map<String, Integer> taxLevel = new HashMap<>();
+        Map<String, Integer> captives = new HashMap<>();
+        Map<String, String> sabotage = new HashMap<>();
     }
 
     private static Settings settings;
@@ -110,7 +115,7 @@ class Kingdoms {
 
     private static State state() { return DndMod.instance.state; }
 
-    private static Realm realm() {
+    static Realm realm() {
         if (state().realm == null) state().realm = new Realm();
         return state().realm;
     }
@@ -139,7 +144,7 @@ class Kingdoms {
     }
 
     // ---------- мелкие помощники ----------
-    private static K of(String id) {
+    static K of(String id) {
         for (K k : K.values()) if (k.id.equals(id)) return k;
         return null;
     }
@@ -157,7 +162,7 @@ class Kingdoms {
 
     private static String pair(K a, K b) { return a.ordinal() < b.ordinal() ? a.id + "|" + b.id : b.id + "|" + a.id; }
 
-    private static int relation(K a, K b) { return settings().relations.getOrDefault(pair(a, b), 0); }
+    static int relation(K a, K b) { return settings().relations.getOrDefault(pair(a, b), 0); }
 
     /** Отношения народов для остального мода; null - если это не два королевства. */
     static Integer relation(String raceA, String raceB) {
@@ -191,7 +196,7 @@ class Kingdoms {
     /** tax = base * (1 + greed/100) * (1 + штраф за репутацию); доверенным скидка, своим бесплатно. */
     private static int tax(ServerPlayer p, K k, double base) {
         int rep = rep(p, k);
-        if (rep >= 75) return 0;
+        if (rep >= 75 || War.owns(p, k)) return 0;
         double value = base * (1 + greed(k) / 100.0) * (1 + Math.max(0, -rep) / 100.0);
         return (int) Math.round(rep >= 50 ? value / 2 : value);
     }
@@ -201,19 +206,19 @@ class Kingdoms {
         K k = byRace(race);
         if (k == null) return -1;
         double[] markup = {1, 1.1, 1.3, 1.6};
-        return markup[tier(k)] * repFactor(rep(p, k));
+        return War.owns(p, k) ? 0.6 : markup[tier(k)] * repFactor(rep(p, k));
     }
 
-    private static void say(ServerPlayer p, String text, ChatFormatting color) {
+    static void say(ServerPlayer p, String text, ChatFormatting color) {
         p.sendSystemMessage(Component.literal(text).withStyle(color));
     }
 
-    private static void button(ServerPlayer p, String label, String command) {
+    static void button(ServerPlayer p, String label, String command) {
         p.sendSystemMessage(Component.literal(label).withStyle(s -> s.withColor(ChatFormatting.AQUA)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))));
     }
 
-    private static String money(int silver) {
+    static String money(int silver) {
         return (silver >= 10 ? silver / 10 + " зол. " : "") + (silver % 10 != 0 || silver < 10 ? silver % 10 + " сер." : "");
     }
 
@@ -484,7 +489,7 @@ class Kingdoms {
     }
 
     private static void raid(ServerPlayer p, K k) {
-        if (raids.containsKey(p.getUUID()) || p.isSpectator()) return;
+        if (raids.containsKey(p.getUUID()) || p.isSpectator() || War.owns(p, k)) return;
         for (Plot plot : realm().plots) {                      // на своём участке защищают союзники хозяина земли
             K owner = of(plot.kingdom);
             if (plot.owner.equals(p.getStringUUID()) && owner != null && owner != k && relation(owner, k) > 0
@@ -509,7 +514,7 @@ class Kingdoms {
     }
 
     private static void collector(ServerPlayer p, K k, int amount) {
-        if (demands.containsKey(p.getUUID()) || p.isSpectator() || amount <= 0) return;
+        if (demands.containsKey(p.getUUID()) || p.isSpectator() || amount <= 0 || War.owns(p, k)) return;
         DndNpc npc = spawn(p, k, "collector:" + k.id, "Сборщик долгов " + k.title, 3, 3);
         if (npc == null) return;
         demands.put(p.getUUID(), new Demand(k, amount, npc, p.server.overworld().getGameTime() + 6000));
@@ -635,8 +640,10 @@ class Kingdoms {
                 }
             }
             if (day >= r.warEnd) {
+                String[] sides = r.war.split("\\|");
                 r.war = null;
                 news(server, "Вести: война окончена.");
+                War.conquer(server, of(sides[0]), of(sides[1]));
             }
         }
         if (r.nextWar == 0) r.nextWar = day + 21 + random.nextInt(15);
@@ -648,6 +655,7 @@ class Kingdoms {
             }
             r.nextWar = day + 21 + random.nextInt(15);
         }
+        War.newDay(server);
         state().save(server);
     }
 

@@ -88,6 +88,11 @@ public class Shots {
         })));
     }
 
+    private static void playerCommand(int wait, String command) {
+        steps.add(new Step(wait, () -> server(s -> s.getCommands().performPrefixedCommand(
+                s.getPlayerList().getPlayers().get(0).createCommandSourceStack().withPermission(4), command))));
+    }
+
     private static void shot(Minecraft mc, int wait, String name) {
         steps.add(new Step(wait, () -> {
             mc.options.hideGui = true;
@@ -163,6 +168,28 @@ public class Shots {
         }));
         steps.add(new Step(40, () -> Screenshot.grab(mc.gameDirectory, "7_chat.png", mc.getMainRenderTarget(), message -> {})));
         steps.add(new Step(10, () -> mc.setScreen(null)));
+        // война: 200 против 150 у стен Атлантиды (центр 600, 600)
+        steps.add(new Step(10, () -> server(s -> {
+            ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+            p.setGameMode(GameType.SURVIVAL);
+            p.getAbilities().invulnerable = true;
+            p.teleportTo(s.overworld(), 600.5, -60, 695.5, 180, 0);
+            Rpg.give(p, 20000);
+        })));
+        playerCommand(40, "war attack atlantis 200");
+        camera(60, 625.5, -38, 700.5, 130, 32);
+        shot(mc, 100, "8_armies");
+        playerCommand(5, "war charge");
+        camera(100, 622.5, -48, 682.5, 110, 30);
+        shot(mc, 60, "9_battle");
+        steps.add(new Step(5, () -> server(s -> System.out.println("[dndmod-shots] тик сервера в бою, мс: "
+                + s.getAverageTickTimeNanos() / 1000000.0))));
+        int[] waited = {0};
+        steps.add(new Step(100, () -> {
+            if (War.busy() && waited[0]++ < 150) index--;
+        }));
+        camera(20, 598.5, -50, 630.5, 180, -8);
+        shot(mc, 200, "10_flag");
         steps.add(new Step(5, () -> {
             net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
             var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));

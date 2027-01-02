@@ -209,8 +209,9 @@ public class DndMod {
         Forest.register();
         Catacombs.register();
         Kingdoms.register();
+        War.register();
 
-        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); Familiars.reset(); Kingdoms.reset(); Mana.reset(); });
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> { state = State.load(event.getServer()); talks.clear(); Familiars.reset(); Kingdoms.reset(); War.reset(); Mana.reset(); });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> state.save(event.getServer()));
 
         NeoForge.EVENT_BUS.addListener((ServerChatEvent event) -> {
@@ -370,7 +371,7 @@ public class DndMod {
         Config.Race race = config.races.get(victim.race());
         if (race == null || player.isCreative()) return;
         // налётчики и сборщики долгов - дело королевств, а не городской стражи
-        if (victim.role.startsWith("raider:") || victim.role.startsWith("collector:")) return;
+        if (victim.role.startsWith("raider:") || victim.role.startsWith("collector:") || victim.role.startsWith("war:")) return;
         String key = player.getStringUUID();
         // с врагом драка не преступление
         if (atWar(player, victim.race()) || !victim.owner.isEmpty()) return;
@@ -410,7 +411,7 @@ public class DndMod {
             if (!player.isCreative() && !player.isSpectator()) {
                 Talk talk = talks.get(player.getUUID());
                 for (DndNpc npc : player.serverLevel().getEntitiesOfClass(DndNpc.class, player.getBoundingBox().inflate(14),
-                        n -> n.look() >= 3 && n.owner.isEmpty() && n.mood() == DndNpc.CALM && atWar(player, n.race()))) {
+                        n -> n.look() >= 3 && n.owner.isEmpty() && !n.role.startsWith("war:") && n.mood() == DndNpc.CALM && atWar(player, n.race()))) {
                     // пока с народом идут переговоры, он не нападает
                     if (talk != null && talk.npc.race().equals(npc.race())) {
                         npc.setTarget(null);
@@ -490,7 +491,7 @@ public class DndMod {
             info(player, "С преступником здесь не разговаривают.");
             return;
         }
-        if (!Kingdoms.audience(player, npc)) return;
+        if (npc.role.startsWith("war:") || !Kingdoms.audience(player, npc)) return;
         Talk old = talks.get(player.getUUID());
         if (old != null && old.npc == npc) return;
         Talk talk = new Talk();
