@@ -196,6 +196,9 @@ public class Shots {
         steps.add(new Step(100, () -> {
             if (War.busy() && waited[0]++ < 100) index--;
         }));
+        // внутри казны (в плоском мире пол на y=-62)
+        camera(40, 600.5, -61, 627.5, 180, 14);
+        shot(mc, 100, "13_vault");
         steps.add(new Step(5, () -> {
             net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.level.enabledFeatures(), true, mc.level.registryAccess());
             var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(DndMod.id("tab"));
